@@ -1,0 +1,191 @@
+/* Styles for <oddity-editor> and <oddity-odd-editor>, which render to light DOM.
+   Colours and fonts come from --oddity-* custom properties. The defaults below have
+   no specificity, so any rule setting them on the element overrides them.
+   Dark colours apply below [data-theme="dark"] or with class oddity-dark. */
+
+:where(oddity-odd-editor, oddity-editor:not(oddity-odd-editor *), .oddity-menu) {
+  --oddity-bg: #f2f3f1; --oddity-panel: #fff; --oddity-panel-2: #f8f8f7; --oddity-fg: #1d1f1e;
+  --oddity-muted: #62675f; --oddity-faint: #959a93;
+  --oddity-line: #e2e4e0; --oddity-line-2: #eeefec; --oddity-btn-line: #d5d8d3; --oddity-hover: #eceeea;
+  --oddity-accent: #1e5e5a; --oddity-accent-fg: #fff; --oddity-accent-soft: #e3eeea;
+  --oddity-warn-bg: #fbf1d9; --oddity-warn-line: #ead9a8; --oddity-warn-fg: #5c4712;
+  --oddity-ok: #3f8f6b; --oddity-err: #b3261e; --oddity-amber: #d9a93b;
+  --oddity-tag: #1e5e5a; --oddity-attr: #8a5a1f; --oddity-str: #9b3d2e;
+  --oddity-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --oddity-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --oddity-size: 13px;
+}
+:where([data-theme="dark"] :is(oddity-odd-editor, oddity-editor:not(oddity-odd-editor *), .oddity-menu), .oddity-dark:is(oddity-odd-editor, oddity-editor)) {
+  --oddity-bg: #171a19; --oddity-panel: #1f2321; --oddity-panel-2: #1b1f1d; --oddity-fg: #e5e7e3;
+  --oddity-muted: #9aa19c; --oddity-faint: #737a75;
+  --oddity-line: #333a36; --oddity-line-2: #2a302d; --oddity-btn-line: #3d4541; --oddity-hover: #2a302d;
+  --oddity-accent: #4fa89b; --oddity-accent-fg: #0d1513; --oddity-accent-soft: #23342f;
+  --oddity-warn-bg: #2f2812; --oddity-warn-line: #4d4120; --oddity-warn-fg: #ecd9a0;
+  --oddity-tag: #6cc1b5; --oddity-attr: #e0a06f; --oddity-str: #e08f8f;
+}
+
+/* Page styles (e.g. Pico and the jinks theme) style bare inputs, selects, labels and
+   buttons, some with selectors like label:has(input). Every rule below is scoped with
+   :is(oddity-editor, #_), which matches only the element but weighs like an ID, so it
+   wins over such page rules. */
+:is(oddity-editor, #_) { font: var(--oddity-size)/1.4 var(--oddity-sans); color: var(--oddity-fg); }
+:is(oddity-editor, #_) *, :is(oddity-editor, #_) *::before, :is(oddity-editor, #_) *::after { box-sizing: border-box; }
+:is(oddity-editor, #_) :is(input, select, textarea, button, label, fieldset) {
+  margin: 0; width: auto; box-shadow: none; line-height: normal; letter-spacing: normal;
+  --pico-form-element-spacing-vertical: 0; --pico-form-element-spacing-horizontal: 0;
+}
+:is(oddity-editor, #_) :is(input, select, textarea):not([type=checkbox]):not([type=radio]) { background-image: none; }
+:is(oddity-editor, #_) select { appearance: auto; padding-right: 4px; }
+:is(oddity-editor, #_) input[type=checkbox] { width: 14px; height: 14px; margin: 0; padding: 0; appearance: auto; border: 0; background: none; }
+:is(oddity-editor, #_) button { padding: 0; border: 0; background: transparent; }
+:is(oddity-editor, #_) label { padding: 0; align-items: stretch; justify-content: normal; }
+:is(oddity-editor, #_) .btn { height: 28px; padding: 0 .6rem; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); color: var(--oddity-fg); font-weight: 500; font-size: 12.5px; cursor: pointer; }
+:is(oddity-editor, #_) .btn:hover { border-color: var(--oddity-accent); }
+:is(oddity-editor, #_) .ibtn { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--oddity-muted); cursor: pointer; padding: 0; flex: none; }
+:is(oddity-editor, #_) .ibtn:hover { background: var(--oddity-hover); color: var(--oddity-fg); }
+:is(oddity-editor, #_) .cap { font: 600 10.5px var(--oddity-sans); letter-spacing: .07em; text-transform: uppercase; color: var(--oddity-muted); padding: 0 6px 6px; }
+:is(oddity-editor, #_) svg { display: block; }
+
+:is(.oddity-menu, #_) { position: fixed; z-index: 500; min-width: 220px; max-width: min(360px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; padding: 4px; background: var(--oddity-panel); border: 1px solid var(--oddity-line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.18); }
+:is(.oddity-menu, #_)[hidden] { display: none; }
+:is(.oddity-menu, #_) button { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--oddity-fg); font: 12.5px var(--oddity-sans); text-align: left; cursor: pointer; }
+:is(.oddity-menu, #_) button:hover, :is(.oddity-menu, #_) button:focus-visible { background: var(--oddity-hover); outline: none; }
+:is(.oddity-menu, #_) button .nm { flex: 1; font-family: var(--oddity-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.oddity-menu, #_) button .key { color: var(--oddity-muted); font: 11.5px var(--oddity-sans); }
+:is(.oddity-menu, #_) { min-width: 240px; }
+:is(.oddity-menu, #_) button .nm { font-family: var(--oddity-sans); }
+:is(.oddity-menu, #_) hr { border: 0; border-top: 1px solid var(--oddity-line-2); margin: 4px 2px; }
+
+/* ODD visual editor (src/ui/odd), after ODDity's form; layout per design 4b */
+:is(oddity-editor, #_) { flex: 1; min-height: 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); background: var(--oddity-panel); }
+:is(oddity-editor, #_)[hidden] { display: none; }
+:is(oddity-editor, #_) button { font: inherit; color: inherit; }
+:is(oddity-editor, #_) input[type=text], :is(oddity-editor, #_) input[type=search], :is(oddity-editor, #_) select, :is(oddity-editor, #_) textarea { font: var(--oddity-size, 12.5px) var(--oddity-sans); height: calc(var(--oddity-size, 12.5px) + 17.5px); padding: 0 8px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); color: var(--oddity-fg); min-width: 0; }
+:is(oddity-editor, #_) input:focus, :is(oddity-editor, #_) select:focus, :is(oddity-editor, #_) textarea:focus { outline: none; border-color: var(--oddity-accent); }
+:is(oddity-editor, #_) textarea { height: auto; padding: 6px 8px; font-family: var(--oddity-mono); resize: vertical; width: 100%; }
+:is(oddity-editor, #_) .spacer { flex: 1; }
+:is(oddity-editor, #_) .odd-side { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 6px; border-right: 1px solid var(--oddity-line-2); background: var(--oddity-bg); overflow: hidden; }
+:is(oddity-editor, #_) .odd-meta { display: flex; flex-direction: column; gap: 1px; padding: 0 6px 4px; min-width: 0; }
+:is(oddity-editor, #_) .odd-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(oddity-editor, #_) .odd-source { font: 11.5px var(--oddity-mono); color: var(--oddity-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(oddity-editor, #_) .odd-add { display: flex; gap: 2px; align-items: center; }
+:is(oddity-editor, #_) .odd-add input { flex: 1; height: 28px; font-family: var(--oddity-mono); font-size: 12px; }
+:is(oddity-editor, #_) .odd-add-error { color: var(--oddity-err); font-size: 11.5px; padding: 0 6px; }
+:is(oddity-editor, #_) .cap { padding: 8px 6px 0; }
+:is(oddity-editor, #_) .odd-filter { height: 26px !important; font-size: 12px !important; }
+:is(oddity-editor, #_) .spec-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
+:is(oddity-editor, #_) .spec-item { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 0; border-radius: 5px; background: transparent; cursor: pointer; text-align: left; }
+:is(oddity-editor, #_) .spec-item:hover { background: var(--oddity-hover); }
+:is(oddity-editor, #_) .spec-item .ident { flex: 1; min-width: 0; font: 500 12.5px var(--oddity-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(oddity-editor, #_) .mode-badge { font: 600 9.5px var(--oddity-sans); border-radius: 999px; padding: 1px 6px; background: var(--oddity-accent-soft); color: var(--oddity-accent); }
+:is(oddity-editor, #_) .mode-badge.add { background: var(--oddity-warn-bg); color: var(--oddity-attr); }
+:is(oddity-editor, #_) .mode-badge.delete { background: var(--oddity-warn-bg); color: var(--oddity-str); }
+:is(oddity-editor, #_) .mode-badge.replace { background: var(--oddity-hover); color: var(--oddity-fg); }
+:is(oddity-editor, #_) .spec-item.active { background: var(--oddity-accent); color: var(--oddity-accent-fg); }
+:is(oddity-editor, #_) .spec-item.active .mode-badge { background: rgba(255, 255, 255, .22); color: var(--oddity-accent-fg); }
+:is(oddity-editor, #_) .odd-main { min-height: 0; overflow: auto; padding: 14px 16px 40px; }
+:is(oddity-editor, #_) .odd-error { grid-column: 1 / -1; align-self: start; margin: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--oddity-warn-line); border-radius: 7px; background: var(--oddity-warn-bg); color: var(--oddity-warn-fg); font-size: 12.5px; line-height: 1.45; }
+:is(oddity-editor, #_) .odd-error span { flex: 1; }
+:is(oddity-editor, #_) .empty-main, :is(oddity-editor, #_) .empty-models { color: var(--oddity-faint); padding: 8px 0; }
+
+/* the selected elementSpec */
+:is(oddity-editor, #_) .spec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; }
+:is(oddity-editor, #_) .spec-head .ident { font: 600 15px var(--oddity-mono) !important; width: 180px; }
+:is(oddity-editor, #_) .spec-head .mode { display: flex; align-items: center; gap: 6px; font: 600 10.5px var(--oddity-sans); letter-spacing: .07em; color: var(--oddity-muted); }
+:is(oddity-editor, #_) .spec-actions { display: flex; align-items: center; gap: 8px; }
+:is(oddity-editor, #_) .spec-actions > button:not(.icon) { height: 28px; padding: 0 9px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); font-size: 12px; font-weight: 500; cursor: pointer; }
+:is(oddity-editor, #_) .spec-actions > button:not(.icon):hover { border-color: var(--oddity-accent); color: var(--oddity-accent); }
+:is(oddity-editor, #_) button.icon { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--oddity-muted); cursor: pointer; flex: none; }
+:is(oddity-editor, #_) button.icon:hover { background: var(--oddity-hover); color: var(--oddity-fg); }
+:is(oddity-editor, #_) button.icon.danger:hover { color: var(--oddity-err); }
+:is(oddity-editor, #_) .warn, :is(oddity-editor, #_) .note { margin: 0 0 10px; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; line-height: 1.45; }
+:is(oddity-editor, #_) .warn { border: 1px solid var(--oddity-warn-line); background: var(--oddity-warn-bg); color: var(--oddity-warn-fg); }
+:is(oddity-editor, #_) .note { border: 1px solid var(--oddity-line); color: var(--oddity-muted); }
+:is(oddity-editor, #_) .note code { color: var(--oddity-fg); font-family: var(--oddity-mono); }
+:is(oddity-editor, #_) .spec-desc { margin-bottom: 10px; }
+
+/* model cards */
+:is(oddity-editor, #_) .models { display: flex; flex-direction: column; gap: 8px; }
+:is(oddity-editor, #_) oddity-model-card { display: block; }
+:is(oddity-editor, #_) .model { border: 1px solid var(--oddity-line); border-radius: 7px; background: var(--oddity-panel); min-width: 0; }
+:is(oddity-editor, #_) .model.flash { animation: model-flash 1.6s ease-out; }
+@keyframes model-flash { 0%, 30% { box-shadow: 0 0 0 2px var(--oddity-accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+:is(oddity-editor, #_) .model-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; min-height: 38px; cursor: pointer; min-width: 0; }
+:is(oddity-editor, #_) .model.open > .model-head { border-bottom: 1px solid var(--oddity-line-2); background: var(--oddity-panel-2); border-radius: 7px 7px 0 0; }
+:is(oddity-editor, #_) .grip { color: var(--oddity-faint); cursor: grab; user-select: none; font-size: 13px; }
+:is(oddity-editor, #_) .grip:active { cursor: grabbing; }
+:is(oddity-editor, #_) oddity-model-card.dragging { opacity: 0.4; }
+:is(oddity-editor, #_) .twisty { width: 10px; font-size: 9px; color: var(--oddity-faint); }
+:is(oddity-editor, #_) .model-title { font: 600 12.5px var(--oddity-sans); white-space: nowrap; }
+:is(oddity-editor, #_) .model-title .beh { font: 500 12px var(--oddity-mono); color: var(--oddity-str); }
+:is(oddity-editor, #_) .model-head .tag { font: 600 10px var(--oddity-sans); color: var(--oddity-accent-fg); background: var(--oddity-accent); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+:is(oddity-editor, #_) .model-head .pred { font: 11.5px var(--oddity-mono); color: var(--oddity-str); background: var(--oddity-warn-bg); border-radius: 3px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+:is(oddity-editor, #_) .fires { display: flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--oddity-ok); white-space: nowrap; }
+:is(oddity-editor, #_) .fires::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--oddity-ok); }
+:is(oddity-editor, #_) .model-tools { display: flex; gap: 1px; }
+:is(oddity-editor, #_) .model.elsewhere > .model-head { opacity: .5; }
+:is(oddity-editor, #_) oddity-model-card.drop-before { box-shadow: 0 -2px 0 0 var(--oddity-accent); }
+:is(oddity-editor, #_) oddity-model-card.drop-after { box-shadow: 0 2px 0 0 var(--oddity-accent); }
+:is(oddity-editor, #_) .nested.drop-into { outline: 2px dashed var(--oddity-accent); outline-offset: 2px; border-radius: 6px; }
+:is(oddity-editor, #_) .model-body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+:is(oddity-editor, #_) .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; height: auto; padding: 0; border-radius: 0; cursor: auto; }
+:is(oddity-editor, #_) .row:hover { background: none; }
+:is(oddity-editor, #_) .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+:is(oddity-editor, #_) .field > span { font: 600 10.5px var(--oddity-sans); line-height: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--oddity-muted); }
+:is(oddity-editor, #_) .field.grow { flex: 3; }
+:is(oddity-editor, #_) .field.scope { flex: 0 1 110px; }
+:is(oddity-editor, #_) .section { border-top: 1px dashed var(--oddity-line); padding-top: 10px; }
+:is(oddity-editor, #_) .section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 600 10.5px var(--oddity-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--oddity-muted); }
+:is(oddity-editor, #_) .section-head strong { font-weight: inherit; }
+:is(oddity-editor, #_) .param, :is(oddity-editor, #_) .rendition { align-items: flex-start; }
+:is(oddity-editor, #_) :is(.param, .rendition) + :is(.param, .rendition) { margin-top: 8px; }
+:is(oddity-editor, #_) .param > .inline, :is(oddity-editor, #_) .param > button, :is(oddity-editor, #_) .rendition > button { margin-top: 16px; } /* the field label (12px) and gap (4px) */
+/* as tall as the fields beside them, so their contents sit on the fields' middle */
+:is(oddity-editor, #_) .param > .inline, :is(oddity-editor, #_) .param > button.icon, :is(oddity-editor, #_) .rendition > button.icon { height: calc(var(--oddity-size, 12.5px) + 17.5px); align-items: center; }
+:is(oddity-editor, #_) .schema-violation { border-left: 2px solid var(--oddity-amber); padding-left: 6px; }
+:is(oddity-editor, #_) .nested oddity-model-card { margin-top: 6px; }
+:is(oddity-editor, #_) .field.name { flex: 0 1 120px; }
+:is(oddity-editor, #_) .field.invalid oddity-cm-field { outline: 1px solid var(--oddity-err); border-radius: 6px; }
+:is(oddity-editor, #_) .field-error { color: var(--oddity-err); font-size: 11.5px; line-height: 1.3; }
+:is(oddity-editor, #_) .field.compat oddity-cm-field { outline: 1px solid var(--oddity-warn-line); border-radius: 6px; }
+:is(oddity-editor, #_) .field-warn { color: var(--oddity-warn-fg); font-size: 11.5px; line-height: 1.3; }
+:is(oddity-editor, #_) .inline { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12px; color: var(--oddity-muted); }
+:is(oddity-editor, #_) .src-rend { margin-left: auto; height: 30px; }
+:is(oddity-editor, #_) oddity-cm-field { display: block; }
+:is(oddity-editor, #_) oddity-cm-field .cm-editor { max-height: 280px; }
+:is(oddity-editor, #_) .spec-desc oddity-cm-field .cm-host { min-height: 3.2em; }
+:is(oddity-editor, #_) .tmpl-tools { margin-left: 8px; text-transform: none; letter-spacing: 0; }
+:is(oddity-editor, #_) .tmpl-tools button { height: 20px; padding: 0 5px; border: 1px solid var(--oddity-btn-line); border-radius: 4px; background: var(--oddity-panel); font: 11px var(--oddity-mono); cursor: pointer; }
+
+/* <oddity-odd-editor>: the TEI Publisher host around the form */
+:is(oddity-odd-editor, #_) { display: flex; flex-direction: column; min-height: 0; height: var(--oddity-height, calc(100vh - 120px)); font: var(--oddity-size, 13px)/1.4 var(--oddity-sans, system-ui, sans-serif); }
+:is(oddity-odd-editor, #_) :is(oddity-editor, #_) { flex: 1; min-height: 0; border: 1px solid var(--oddity-line); border-radius: 0 0 8px 8px; }
+:is(oddity-odd-editor, #_) [hidden] { display: none !important; }
+:is(oddity-odd-editor, #_) .oddity-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--oddity-line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--oddity-panel-2); color: var(--oddity-fg); }
+:is(oddity-odd-editor, #_) .oddity-bar .spacer { flex: 1; }
+:is(oddity-odd-editor, #_) .oddity-bar :is(select, button) { margin: 0; width: auto; box-shadow: none; }
+:is(oddity-odd-editor, #_) .oddity-odds { appearance: auto; height: 30px; padding: 0 6px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); color: var(--oddity-fg); font: inherit; max-width: 40ch; }
+:is(oddity-odd-editor, #_) .oddity-name { font: 600 14px var(--oddity-mono); }
+:is(oddity-odd-editor, #_) .oddity-dirty { color: var(--oddity-accent); font-size: 12px; }
+:is(oddity-odd-editor, #_) .btn { height: 30px; padding: 0 12px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); color: var(--oddity-fg); font: 500 12.5px var(--oddity-sans); cursor: pointer; }
+:is(oddity-odd-editor, #_) .btn:hover:not(:disabled) { border-color: var(--oddity-accent); }
+:is(oddity-odd-editor, #_) .btn:disabled { opacity: .5; cursor: default; }
+:is(oddity-odd-editor, #_) .btn.primary { background: var(--oddity-accent); border-color: var(--oddity-accent); color: var(--oddity-accent-fg); }
+:is(oddity-odd-editor, #_) .oddity-views { display: flex; border: 1px solid var(--oddity-btn-line); border-radius: 6px; overflow: hidden; }
+:is(oddity-odd-editor, #_) .oddity-views button { height: 28px; padding: 0 12px; border: 0; border-radius: 0; background: var(--oddity-panel); color: var(--oddity-muted); font: 500 12.5px var(--oddity-sans); cursor: pointer; }
+:is(oddity-odd-editor, #_) .oddity-views button[aria-selected=true] { background: var(--oddity-accent-soft); color: var(--oddity-accent); }
+:is(oddity-odd-editor, #_) .oddity-toast { position: fixed; right: 16px; bottom: 16px; z-index: 1000; width: min(420px, calc(100vw - 32px)); max-height: 50vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--oddity-line); border-left: 4px solid var(--oddity-ok); border-radius: 8px; background: var(--oddity-panel); color: var(--oddity-fg); box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 12.5px; animation: oddity-toast-in .2s ease-out; }
+:is(oddity-odd-editor, #_) .oddity-toast.error { border-left-color: var(--oddity-err); }
+@keyframes oddity-toast-in { from { opacity: 0; transform: translateY(8px); } }
+:is(oddity-odd-editor, #_) .oddity-toast-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:is(oddity-odd-editor, #_) .oddity-toast .ibtn { width: 24px; height: 24px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--oddity-muted); font-size: 16px; cursor: pointer; }
+:is(oddity-odd-editor, #_) .oddity-report :is(h1, h2, h3, h4, h5, p) { margin: 4px 0; font-size: 12.5px; }
+:is(oddity-odd-editor, #_) .oddity-report .list-group-item-danger, :is(oddity-odd-editor, #_) .oddity-report .list-group-item-danger :is(h1, h2, h3, h4, h5, h6) { color: var(--oddity-err); }
+:is(oddity-odd-editor, #_) .oddity-report pre { white-space: pre-wrap; font: 12px var(--oddity-mono); margin: 4px 0; }
+:is(oddity-odd-editor, #_) .oddity-source { flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--oddity-line); border-radius: 0 0 8px 8px; }
+:is(oddity-odd-editor, #_) .oddity-source .cm-editor { height: 100%; }
+:is(oddity-odd-editor, #_) .oddity-dialog { max-width: min(440px, calc(100vw - 32px)); padding: 18px 20px 16px; border: 1px solid var(--oddity-line); border-radius: 10px; background: var(--oddity-panel); color: var(--oddity-fg); box-shadow: 0 12px 40px rgba(0,0,0,.25); font: 13px/1.5 var(--oddity-sans); }
+:is(oddity-odd-editor, #_) .oddity-dialog::backdrop { background: rgba(0,0,0,.3); }
+:is(oddity-odd-editor, #_) .oddity-dialog h2 { margin: 0 0 8px; font: 600 15px var(--oddity-sans); }
+:is(oddity-odd-editor, #_) .oddity-dialog p { margin: 0 0 16px; }
+:is(oddity-odd-editor, #_) .oddity-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
