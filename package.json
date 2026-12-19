@@ -9,20 +9,32 @@
     "type": "git",
     "url": "git+https://github.com/eeditiones/odd-editor.git"
   },
-  "keywords": ["tei", "odd", "processing-model", "tei-publisher", "lit", "web-component"],
+  "keywords": [
+    "tei",
+    "odd",
+    "processing-model",
+    "tei-publisher",
+    "lit",
+    "web-component"
+  ],
   "exports": {
     ".": {
-      "types": "./src/index.ts",
+      "types": "./dist/types/index.d.ts",
       "default": "./dist/index.js"
     },
     "./model": {
-      "types": "./src/model/index.ts",
+      "types": "./dist/types/model/index.d.ts",
       "default": "./dist/model.js"
     },
     "./style.css": "./src/style.css",
     "./tei-publisher.js": "./dist/tei-publisher.js"
   },
-  "files": ["dist", "src", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "src/style.css",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
@@ -49,6 +61,10 @@
   "devDependencies": {
     "@types/node": "^26.6.3",
     "esbuild": "^0.28.2",
+    "semantic-release": "^25.0.9",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -1,0 +1,42 @@
+name: Release
+
+# On each push to main, semantic-release reads the commit messages since the
+# last release tag and, if they call for it, publishes a new version to npm,
+# tags it and writes a GitHub release:
+#   fix: ...                      -> patch
+#   feat: ...                     -> minor
+#   BREAKING CHANGE: in the body  -> major
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # tag and GitHub release
+      issues: write        # comment on issues fixed by the release
+      pull-requests: write
+      id-token: write      # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

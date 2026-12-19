@@ -56,3 +56,7 @@ Save with the button or Ctrl/⌘+Shift+S. The Source button switches to the XML.
 ## License
 
 GPL-3.0-or-later
+
+## Releasing
+
+Releases are automatic. Each push to `main` runs the tests and then [semantic-release](https://semantic-release.gitbook.io/), which picks the next version from the commit messages since the last release, publishes it to npm, tags it and writes a GitHub release. Write commit messages in the [Conventional Commits](https://www.conventionalcommits.org/) form: `fix: …` makes a patch release, `feat: …` a minor one, and `BREAKING CHANGE:` in the message body a major one. Other types such as `docs:`, `chore:` or `test:` don't release anything.

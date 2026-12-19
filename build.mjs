@@ -1,4 +1,7 @@
 import * as esbuild from "esbuild";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const serve = process.argv.includes("--serve");
 const common = {
@@ -25,4 +28,16 @@ if (serve) {
   console.log(`demo: http://localhost:${port}/demo/`);
 } else {
   await Promise.all([esbuild.build(library), esbuild.build(app)]);
+  emitTypes();
+}
+
+/** Write .d.ts files to dist/types, with relative imports pointing at .js as published packages expect. */
+function emitTypes() {
+  execFileSync("npx", ["tsc", "-p", "tsconfig.build.json"], { stdio: "inherit" });
+  for (const file of readdirSync("dist/types", { recursive: true })) {
+    if (!file.endsWith(".d.ts")) continue;
+    const path = join("dist/types", file);
+    const text = readFileSync(path, "utf8");
+    writeFileSync(path, text.replace(/(from\s+|import\s*\(?)(["'])(\.{1,2}\/[^"']+)\.ts\2/g, "$1$2$3.js$2"));
+  }
 }
