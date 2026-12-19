@@ -151,6 +151,36 @@ test('rendition CSS keeps its line breaks without indentation', () => {
   assert.equal(updateSpec(odd, 0, spec), odd);
   spec.models[0].renditions[0].css = 'margin: 0;\ncolor: red;';
   const changed = updateSpec(odd, 0, spec);
-  assert.match(changed, /\n( +)margin: 0;\n\1color: red;\n/);
+  assert.match(changed, /\n( +)<outputRendition xml:space="preserve">\n\1  margin: 0;\n\1  color: red;\n\1<\/outputRendition>/);
   assert.equal(parseOdd(changed).elementSpecs[0].models[0].renditions[0].css, 'margin: 0;\ncolor: red;');
+});
+
+test('a parameter value keeps its line breaks without indentation', () => {
+  const odd = WRAPPED.replace('<desc>Rule\n          description</desc>', `<param name="content" value="if (@a)
+          then @a
+          else ()"/>`);
+  const spec = parseOdd(odd).elementSpecs[0];
+  assert.equal(spec.models[0].params[0].value, 'if (@a)\nthen @a\nelse ()');
+  assert.equal(updateSpec(odd, 0, spec), odd);
+  spec.models[0].params[0].value = 'if (@b)\nthen @b\nelse ()';
+  const changed = updateSpec(odd, 0, spec);
+  // line breaks in an attribute as character references: eXist turns literal ones into spaces
+  assert.match(changed, /<param name="content" value="if \(@b\)&#10;then @b&#10;else \(\)"\/>/);
+  assert.equal(parseOdd(changed).elementSpecs[0].models[0].params[0].value, 'if (@b)\nthen @b\nelse ()');
+});
+
+test('indentation the author adds within a parameter value stays', () => {
+  const odd = WRAPPED.replace('<desc>Rule\n          description</desc>', `<param name="content" value="for $i in 1 to 10
+          return
+              ."/>`);
+  const spec = parseOdd(odd).elementSpecs[0];
+  assert.equal(spec.models[0].params[0].value, 'for $i in 1 to 10\nreturn\n    .');
+  // also when every line after the first is indented further, once written by the editor
+  spec.models[0].params[0].value = 'a\n  b\n\tc';
+  const changed = updateSpec(odd, 0, spec);
+  assert.match(changed, /value="a&#10;  b&#10;&#9;c"/);
+  assert.equal(parseOdd(changed).elementSpecs[0].models[0].params[0].value, 'a\n  b\n\tc');
+  spec.models[0].renditions = [{ css: '@media print {\n  p { margin: 0; }\n}' }];
+  const css = updateSpec(odd, 0, spec);
+  assert.equal(parseOdd(css).elementSpecs[0].models[0].renditions[0].css, '@media print {\n  p { margin: 0; }\n}');
 });

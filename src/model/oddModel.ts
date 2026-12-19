@@ -6,6 +6,8 @@ import {
   visit,
   innerXml,
   childInnerXml,
+  decodeAttrBreaks,
+  dedentText,
   trimText,
 } from "./xmlUtils.ts";
 import {
@@ -150,6 +152,12 @@ function parseModel(
   const models: ModelNode[] = [];
   let hasUnmodeled = false;
 
+  // Code spread over lines is written one step deeper than its own element.
+  const outer = lineIndent(text, el.position.startOffset);
+  const codeIndent = (child: XMLElement) => {
+    const own = lineIndent(text, child.position.startOffset);
+    return own.length + (own.startsWith(outer) ? own.length - outer.length : 0);
+  };
   for (const child of el.subElements) {
     const name = localName(child.name);
     if (name === "param" || name === "set-param") {
@@ -158,13 +166,15 @@ function parseModel(
       }
       params.push({
         name: attr(child, "name") ?? "",
-        value: attr(child, "value") ?? "",
+        // line breaks in the file (from a hand-written ODD) lose the indentation the
+        // file adds; those written as &#10; are the user's, with their indentation
+        value: decodeAttrBreaks(dedentText(attr(child, "value") ?? "", codeIndent(child)) ?? ""),
         set: name === "set-param",
       });
     } else if (name === "outputRendition") {
       renditions.push({
         scope: attr(child, "scope"),
-        css: trimText(innerXml(text, child)) ?? "",
+        css: dedentText(innerXml(text, child), codeIndent(child)) ?? "",
       });
     } else if (MODEL_TYPES.has(name)) {
       const nested = parseModel(text, child, name as ModelType);
@@ -186,7 +196,7 @@ function parseModel(
   const node: ModelNode = {
     type,
     output: attr(el, "output"),
-    predicate: attr(el, "predicate"),
+    predicate: optionalBreaks(attr(el, "predicate")),
     behaviour: attr(el, "behaviour"),
     css: attr(el, "cssClass"),
     sourcerend: sourcerend === "true" || sourcerend === "1",
@@ -271,4 +281,8 @@ function deriveIndentUnit(outer: string, inner: string): string {
     return inner.slice(outer.length);
   }
   return "";
+}
+
+function optionalBreaks(value: string | undefined): string | undefined {
+  return value === undefined ? undefined : decodeAttrBreaks(value);
 }

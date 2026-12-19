@@ -109,15 +109,42 @@ export function findElements(
 }
 
 /**
- * Element text as the form shows it (a `<desc>`, the CSS of an `<outputRendition>`):
- * without whitespace at its start and end, and without the indentation after each
- * line break; the line breaks stay. Undefined when nothing is left.
+ * A `<desc>` as the form shows it: without whitespace at its start and end, and
+ * without the indentation after each line break; the line breaks stay. Undefined
+ * when nothing is left.
  */
 export function trimText(s: string): string | undefined {
   return s.trim().replace(/[ \t]*\n[ \t]*/g, "\n") || undefined;
 }
 
-/** Such text for the file: lines after the first indented by `indent`. */
+/**
+ * Code (a parameter's XPath, an `<outputRendition>`'s CSS) as the form shows it:
+ * trimmed, and its lines after the first moved left by the indentation they share,
+ * but by no more than `max` characters, the indentation the editor writes them
+ * with. Indentation the author added on top, as in a `return` clause, stays.
+ */
+export function dedentText(s: string, max: number): string | undefined {
+  const lines = s.split("\n");
+  const rest = lines.slice(1).filter((l) => l.trim());
+  const common = rest.length ? Math.min(...rest.map((l) => /^[ \t]*/.exec(l)![0].length)) : 0;
+  const strip = Math.min(common, max);
+  return [lines[0], ...lines.slice(1).map((l) => (l.trim() ? l.slice(strip) : ""))].join("\n").trim() || undefined;
+}
+
+/** Text for the file: lines after the first indented by `indent`. */
 export function indentText(desc: string, indent: string): string {
   return desc.replace(/\n(?=.)/g, `\n${indent}`);
+}
+
+/**
+ * Line breaks and tabs in an attribute value as character references: a parser
+ * turns them into spaces when they are written as they are (eXist does on store).
+ */
+export function encodeAttrBreaks(value: string): string {
+  return value.replace(/\r?\n/g, "&#10;").replace(/\t/g, "&#9;");
+}
+
+/** Line breaks and tabs written as character references, as the characters. */
+export function decodeAttrBreaks(value: string): string {
+  return value.replace(/&#(?:10|x0*[aA]);/g, "\n").replace(/&#(?:9|x0*9);/g, "\t");
 }

@@ -1,6 +1,6 @@
 import { type ElementSpec, type ModelNode, type Param, type Rendition, RULE_SCHEMA } from "./oddTypes.ts";
 import { formatTemplateBody } from "./templateContent.ts";
-import { escapeXmlAttr, indentText } from "./xmlUtils.ts";
+import { encodeAttrBreaks, escapeXmlAttr, indentText } from "./xmlUtils.ts";
 import { preferSingleQuotedStrings } from "./xpathUtils.ts";
 
 /**
@@ -72,7 +72,7 @@ export function serializeModel(indent: string, unit: string, model: ModelNode): 
     : "";
   const renditions = model.renditions
     .slice(0, allow.renditions)
-    .map((r) => serializeRendition(nested, r))
+    .map((r) => serializeRendition(nested, unit, r))
     .join("");
 
   // Child order the schema requires: desc, then `model`'s own params/template,
@@ -92,12 +92,13 @@ function serializeParam(indent: string, param: Param): string {
     : `${indent}<param${name}${value}/>\n`;
 }
 
-function serializeRendition(indent: string, rendition: Rendition): string {
+function serializeRendition(indent: string, unit: string, rendition: Rendition): string {
   const scope =
     rendition.scope && rendition.scope !== "null"
       ? serAttr("scope", rendition.scope)
       : "";
-  return `${indent}<outputRendition xml:space="preserve"${scope}>\n${indent}${indentText(rendition.css, indent)}\n${indent}</outputRendition>\n`;
+  const body = indent + unit;
+  return `${indent}<outputRendition xml:space="preserve"${scope}>\n${body}${indentText(rendition.css, body)}\n${indent}</outputRendition>\n`;
 }
 
 function serializeTemplate(
@@ -118,6 +119,6 @@ function serAttr(name: string, value?: string): string {
 
 function serXPathAttr(name: string, value?: string): string {
   return value
-    ? ` ${name}="${escapeXmlAttr(preferSingleQuotedStrings(value))}"`
+    ? ` ${name}="${encodeAttrBreaks(escapeXmlAttr(preferSingleQuotedStrings(value)))}"`
     : "";
 }
