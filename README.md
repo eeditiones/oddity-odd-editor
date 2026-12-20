@@ -23,7 +23,7 @@ document.querySelector("oddity-editor").open(host, true);
 
 `@teipublisher/odd-editor/model` has the parsing and text edits without any UI.
 
-The elements render to light DOM. Their styles are scoped to `oddity-editor` and `oddity-odd-editor` with ID weight, so page styles such as Pico don't leak in. Theme them with the `--oddity-*` custom properties (see `src/style.css`). Dark colours apply below `[data-theme="dark"]` or with class `oddity-dark`.
+The elements render to light DOM. Their styles are scoped to `oddity-editor` with ID weight, so page styles such as Pico don't leak in. Theme them with the `--oddity-*` custom properties (see `src/style.css`). The TEI Publisher element `<oddity-odd-editor>` has its own stylesheet, `src/pb/tei-publisher.css`, which only `dist/tei-publisher.js` loads. Dark colours apply below `[data-theme="dark"]` or with class `oddity-dark`.
 
 ## Use in a TEI Publisher app
 
