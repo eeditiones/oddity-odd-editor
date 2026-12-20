@@ -23,23 +23,19 @@ export function escapeXmlAttr(value: string): string {
 
 /**
  * Decode the predefined XML entities in an attribute value (@xml-tools leaves
- * them literal). Character references stay as written, so the form shows and
- * writes back `&#x2197;` rather than an arrow; escapeXmlAttr keeps them.
+ * them literal), and character references to the characters they stand in for
+ * (`&#34;` for `"`, as eXist writes it; `&#60;`, `&#38;`, ...). Other character
+ * references stay as written, so the form shows and writes back `&#x2197;` rather
+ * than an arrow; escapeXmlAttr keeps them. One pass, so `&amp;#34;` stays `&#34;`.
  */
 export function unescapeXmlAttr(value: string): string {
-  return value.replace(
-    /&(quot|lt|gt|apos|amp);/g,
-    (_, name: string) => {
-      const entities: Record<string, string> = {
-        quot: '"',
-        lt: "<",
-        gt: ">",
-        apos: "'",
-        amp: "&",
-      };
-      return entities[name];
-    }
-  );
+  const entities: Record<string, string> = { quot: '"', lt: "<", gt: ">", apos: "'", amp: "&" };
+  const markup: Record<number, string> = { 34: '"', 38: "&", 39: "'", 60: "<", 62: ">" };
+  return value.replace(/&(?:(quot|lt|gt|apos|amp)|#(\d+)|#x([0-9a-fA-F]+));/g, (ref, name?: string, dec?: string, hex?: string) => {
+    if (name) return entities[name];
+    const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex!, 16);
+    return markup[code] ?? ref;
+  });
 }
 
 /** Value of an attribute by (full) key, or undefined when absent/empty. */

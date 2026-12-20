@@ -5,7 +5,6 @@ import {
   attr,
   visit,
   innerXml,
-  childInnerXml,
   decodeAttrBreaks,
   dedentText,
   trimText,
@@ -17,6 +16,7 @@ import {
   type ModelType,
   type Param,
   type Rendition,
+  isXmlTemplateOutput,
 } from "./oddTypes.ts";
 import { parseTemplateContent } from "./templateContent.ts";
 
@@ -188,14 +188,21 @@ function parseModel(
   }
 
   const sourcerend = attr(el, "useSourceRendition");
-  const templateRaw = childInnerXml(text, el, "template");
-  const template = templateRaw
-    ? parseTemplateContent(templateRaw)
-    : undefined;
+  const templateEl = el.subElements.find((c) => localName(c.name) === "template");
+  const templateRaw = templateEl ? innerXml(text, templateEl) : undefined;
+  // An XML template loses the indentation the file gives its lines, like a
+  // parameter's code. A text template (CDATA) is output as it is: its whitespace
+  // is the author's and stays.
+  const output = attr(el, "output");
+  const template = templateRaw === undefined
+    ? undefined
+    : isXmlTemplateOutput(output) && !templateRaw.trim().startsWith("<![CDATA[")
+      ? dedentText(templateRaw, codeIndent(templateEl!))
+      : parseTemplateContent(templateRaw);
 
   const node: ModelNode = {
     type,
-    output: attr(el, "output"),
+    output,
     predicate: optionalBreaks(attr(el, "predicate")),
     behaviour: attr(el, "behaviour"),
     css: attr(el, "cssClass"),

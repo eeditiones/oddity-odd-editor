@@ -24,8 +24,10 @@ if (serve) {
   await esbuild.build(library);
   const ctx = await esbuild.context({ ...app, entryPoints: { ...app.entryPoints, demo: "demo/demo.ts" } });
   await ctx.watch();
-  const { port } = await ctx.serve({ servedir: ".", port: 8020 });
+  // cors: a TEI Publisher app on another port may load dist/tei-publisher.js from here
+  const { port } = await ctx.serve({ servedir: ".", port: 8020, cors: { origin: "*" } });
   console.log(`demo: http://localhost:${port}/demo/`);
+  console.log(`for a TEI Publisher app: http://localhost:${port}/dist/tei-publisher.js`);
 } else {
   await Promise.all([esbuild.build(library), esbuild.build(app)]);
   emitTypes();

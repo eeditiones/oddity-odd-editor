@@ -28,6 +28,16 @@ import { onXPathChecked, xpathProblem } from "./hooks.ts";
 
 const CUSTOM = "__custom__";
 
+/** A `<desc>` as one line of plain text, for the card header. */
+function descText(desc: string | undefined): string {
+  if (!desc) return "";
+  return desc
+    .replace(/<[^>]*>/g, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 let cardCount = 0;
 
 /** Everything an `<elementSpec>` itself accepts, the default container. */
@@ -162,7 +172,9 @@ export class ModelCard extends LitElement {
           ${m.predicate
             ? html`<code class="pred">${m.predicate}</code>`
             : nothing}
-          <span class="spacer"></span>
+          ${descText(m.desc)
+            ? html`<span class="head-desc" title=${descText(m.desc)}>${descText(m.desc)}</span>`
+            : html`<span class="spacer"></span>`}
           ${this.fires
             ? html`<span class="fires" title="Applies to this output mode whenever no rule above it matches">default</span>`
             : nothing}

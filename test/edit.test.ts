@@ -184,3 +184,28 @@ test('indentation the author adds within a parameter value stays', () => {
   const css = updateSpec(odd, 0, spec);
   assert.equal(parseOdd(css).elementSpecs[0].models[0].renditions[0].css, '@media print {\n  p { margin: 0; }\n}');
 });
+
+test('an XML template loses the file\'s indentation, keeps the author\'s, and a text template stays as is', () => {
+  const odd = WRAPPED.replace('<desc>Rule\n          description</desc>', `<pb:template xmlns="" xml:space="preserve"><div>
+          <p>[[content]]</p>
+        </div></pb:template>`);
+  const spec = parseOdd(odd).elementSpecs[0];
+  assert.equal(spec.models[0].template, '<div>\n  <p>[[content]]</p>\n</div>');
+  assert.equal(updateSpec(odd, 0, spec), odd);
+  spec.models[0].template = '<div>\n    <p>[[content]]</p>\n</div>';
+  const changed = updateSpec(odd, 0, spec);
+  assert.match(changed, /\n( +)<pb:template xml:space="preserve" xmlns=""><div>\n\1 {6}<p>\[\[content\]\]<\/p>\n\1 {2}<\/div><\/pb:template>/);
+  assert.equal(parseOdd(changed).elementSpecs[0].models[0].template, '<div>\n    <p>[[content]]</p>\n</div>');
+
+  const text = WRAPPED.replace('<model behaviour="paragraph">', '<model behaviour="paragraph" output="markdown">').replace('<desc>Rule\n          description</desc>', `<pb:template xmlns="" xml:space="preserve"><![CDATA[
+    indented code
+]]></pb:template>`);
+  const md = parseOdd(text).elementSpecs[0];
+  assert.equal(md.models[0].template, '\n    indented code\n');
+});
+
+test('character references for markup characters in an attribute read as the characters', () => {
+  const odd = WRAPPED.replace('<desc>Rule\n          description</desc>', '<param name="next" value="head((ref, &lt;ref type=&#34;previous&#34; n=&#x22;&#x2197;&#x22;/&gt;, &amp;#34;))"/>');
+  const value = parseOdd(odd).elementSpecs[0].models[0].params[0].value;
+  assert.equal(value, 'head((ref, <ref type="previous" n="&#x2197;"/>, &#34;))');
+});

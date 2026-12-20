@@ -1,4 +1,4 @@
-import { type ElementSpec, type ModelNode, type Param, type Rendition, RULE_SCHEMA } from "./oddTypes.ts";
+import { type ElementSpec, type ModelNode, type Param, type Rendition, RULE_SCHEMA, isXmlTemplateOutput } from "./oddTypes.ts";
 import { formatTemplateBody } from "./templateContent.ts";
 import { encodeAttrBreaks, escapeXmlAttr, indentText } from "./xmlUtils.ts";
 import { preferSingleQuotedStrings } from "./xpathUtils.ts";
@@ -68,7 +68,7 @@ export function serializeModel(indent: string, unit: string, model: ModelNode): 
     ? model.params.map((p) => serializeParam(nested, p)).join("")
     : "";
   const template = allow.template
-    ? serializeTemplate(nested, model.template, model.output)
+    ? serializeTemplate(nested, unit, model.template, model.output)
     : "";
   const renditions = model.renditions
     .slice(0, allow.renditions)
@@ -103,13 +103,18 @@ function serializeRendition(indent: string, unit: string, rendition: Rendition):
 
 function serializeTemplate(
   indent: string,
+  unit: string,
   template: string | undefined,
   output?: string
 ): string {
   if (!template) {
     return "";
   }
-  const body = formatTemplateBody(template, output);
+  // XML lines after the first one step deeper than <pb:template>, as parseOdd
+  // expects; a text template keeps its whitespace, which ends up in the output
+  const body = isXmlTemplateOutput(output)
+    ? indentText(template, indent + unit)
+    : formatTemplateBody(template, output);
   return `${indent}<pb:template xml:space="preserve" xmlns="">${body}</pb:template>\n`;
 }
 
