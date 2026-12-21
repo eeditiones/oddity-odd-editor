@@ -207,6 +207,7 @@ export class OddityOddEditor extends LitElement {
     write: (text) => this.edited(text),
     parent: () => this.parentText,
     showSource: () => this.switchView("source"),
+    revealSource: ({ start, end }) => void this.revealSource(start, end),
     checkXPath: (expr) => this.lint(expr),
   };
 
@@ -251,6 +252,13 @@ export class OddityOddEditor extends LitElement {
       this.source ??= new SourceEditor(parent, (text) => this.edited(text));
       this.source.setValue(this.text);
     }
+  }
+
+  /** Switch to the source view with a part of the ODD selected. */
+  private async revealSource(start: number, end: number) {
+    this.switchView("source");
+    await this.show(false);
+    this.source?.reveal(start, end);
   }
 
   private switchView(view: "form" | "source") {
