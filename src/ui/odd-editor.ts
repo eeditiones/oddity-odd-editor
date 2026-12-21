@@ -46,6 +46,8 @@ export interface OddHost {
 /** Processing models, or schema customization. */
 export type OddView = "processing" | "schema";
 
+const TEI_NS = "http://www.tei-c.org/ns/1.0";
+
 /**
  * The visual ODD editor: a list of elementSpecs on the left and the selected
  * one's model cards on the right. Field edits are debounced and spliced into
@@ -98,7 +100,7 @@ export class OddEditor extends LitElement {
   }
 
   private loadIndex() {
-    if (this.index || !this.host) return;
+    if (this.index || !this.host || (this.model && !this.isTei(this.model))) return;
     loadTeiIndex(this.host.teiIndex?.bind(this.host)).then(
       (index) => { this.index = index; this.indexError = undefined; this.requestUpdate(); },
       (e: Error) => { this.indexError = e.message; this.requestUpdate(); },
@@ -358,7 +360,8 @@ export class OddEditor extends LitElement {
         <button class="btn" @click=${() => this.host?.showSource()}>Open source view</button>
       </div>`;
     }
-    const schema = this.view === "schema";
+    const tei = this.isTei(model);
+    const schema = tei && this.view === "schema";
     const options = schema
       ? Object.keys(this.index?.elements ?? {}).filter((id) => !model.elementSpecs.some((s) => s.ident === id))
       : this.parentText && this.host ? inheritable(this.host.read(), this.parentText) : [];
@@ -371,10 +374,10 @@ export class OddEditor extends LitElement {
           <span class="odd-title">${model.meta.title || model.meta.ident || "ODD"}</span>
           ${model.meta.source ? html`<span class="odd-source">source: ${model.meta.source}</span>` : nothing}
         </div>
-        <div class="oddity-switch" role="tablist" aria-label="View">
+        ${tei ? html`<div class="oddity-switch" role="tablist" aria-label="View">
           <button role="tab" aria-selected=${!schema} @click=${() => this.setView("processing")}>Processing</button>
           <button role="tab" aria-selected=${schema} @click=${() => this.setView("schema")}>Schema</button>
-        </div>
+        </div>` : nothing}
         <div class="odd-add">
           <input
             type="text"
@@ -501,6 +504,21 @@ export class OddEditor extends LitElement {
       text = source ? this.host?.parent(source) : undefined;
     }
     return { refs: Object.keys(this.index?.modules ?? {}).map((key) => ({ key })), from: "" };
+  }
+
+  /**
+   * Whether the ODD describes TEI: the schema view edits against TEI's own specs,
+   * which mean nothing for DocBook or JATS. schemaSpec/@ns decides, inherited from
+   * the ODD it builds on when absent; ns="" is no namespace (JATS), not TEI.
+   */
+  private isTei(model: OddModel): boolean {
+    let ns = model.meta.ns, text = this.parentText;
+    for (let depth = 0; ns === undefined && text && depth < 5; depth++) {
+      const parent = this.parsed(text);
+      ns = parent.meta.ns;
+      text = parent.meta.source ? this.host?.parent(parent.meta.source) : undefined;
+    }
+    return ns === undefined || ns === TEI_NS;
   }
 
   /** Parsed parent ODDs, by text. */
