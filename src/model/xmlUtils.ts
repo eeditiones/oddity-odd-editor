@@ -144,3 +144,12 @@ export function encodeAttrBreaks(value: string): string {
 export function decodeAttrBreaks(value: string): string {
   return value.replace(/&#(?:10|x0*[aA]);/g, "\n").replace(/&#(?:9|x0*9);/g, "\t");
 }
+
+/**
+ * The text for @xml-tools/parser, which fails on a processing instruction spread
+ * over several lines (an `<?xml-model ...?>` often is): their line breaks and
+ * tabs become spaces. Offsets stay the same.
+ */
+export function forParser(text: string): string {
+  return text.replace(/<\?[\s\S]*?\?>/g, (pi) => pi.replace(/[\r\n\t]/g, " "));
+}

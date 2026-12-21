@@ -8,6 +8,7 @@ import {
   decodeAttrBreaks,
   dedentText,
   trimText,
+  forParser,
 } from "./xmlUtils.ts";
 import {
   type OddModel,
@@ -28,7 +29,7 @@ import { parseTemplateContent } from "./templateContent.ts";
  * the file.
  */
 export function parseOdd(text: string): OddModel {
-  const { cst, tokenVector } = parse(text);
+  const { cst, tokenVector } = parse(forParser(text));
   const ast = buildAst(cst as any, tokenVector);
 
   let schemaSpec: XMLElement | undefined;

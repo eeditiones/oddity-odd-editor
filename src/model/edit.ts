@@ -8,7 +8,7 @@ import { parseOdd } from './oddModel.ts';
 import { serializeElementSpec } from './oddSerialize.ts';
 import { spliceElementSpec } from './oddSplice.ts';
 import type { ElementSpec, OddModel } from './oddTypes.ts';
-import { attr, localName, visit } from './xmlUtils.ts';
+import { attr, forParser, localName, visit } from './xmlUtils.ts';
 
 export type EditResult = { text: string; ident?: string } | { error: string };
 
@@ -88,7 +88,7 @@ let memoText: string | undefined, memoSpecs: Map<string, string> | undefined;
 /** Source of each `<elementSpec ident="…">`, keyed by ident. */
 export function extractElementSpecs(text: string): Map<string, string> {
   if (text === memoText && memoSpecs) return memoSpecs;
-  const { cst, tokenVector } = parse(text);
+  const { cst, tokenVector } = parse(forParser(text));
   const map = new Map<string, string>();
   visit(buildAst(cst as never, tokenVector), el => {
     if (localName(el.name) !== 'elementSpec') return;
