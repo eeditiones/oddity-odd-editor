@@ -273,3 +273,12 @@
 :is(oddity-editor, #_) .from-tei, :is(oddity-editor, #_) .from-odd { font-size: 10.5px; padding: 0 6px; border-radius: 999px; line-height: 16px; white-space: nowrap; }
 :is(oddity-editor, #_) .from-tei { color: var(--oddity-faint); border: 1px solid var(--oddity-line); }
 :is(oddity-editor, #_) .from-odd { color: var(--oddity-accent); background: var(--oddity-accent-soft); }
+:is(oddity-editor, #_) .class-chip button { border: 0; background: none; padding: 0 0 0 4px; color: var(--oddity-muted); cursor: pointer; font: inherit; line-height: 1; }
+:is(oddity-editor, #_) .class-chip button:hover { color: var(--oddity-accent); }
+:is(oddity-editor, #_) .class-chip.deleted button { text-decoration: none; display: inline-block; }
+:is(oddity-editor, #_) .struct-add { grid-column: 2; }
+:is(oddity-editor, #_) .struct-add input { width: 260px; margin: 0; }
+:is(oddity-editor, #_) .struct-content { grid-column: 2; min-width: 0; }
+:is(oddity-editor, #_) .struct-content oddity-cm-field { display: block; border: 1px solid var(--oddity-line); border-radius: 6px; font-size: 12px; }
+:is(oddity-editor, #_) .struct-content.invalid oddity-cm-field { border-color: var(--oddity-err); }
+:is(oddity-editor, #_) .struct-src { flex-wrap: wrap; justify-content: flex-end; }

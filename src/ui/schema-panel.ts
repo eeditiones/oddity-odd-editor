@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { USAGES, VALLIST_TYPES, type AttDef, type ElementSpec, type ValList } from "../model/oddTypes.ts";
+import { USAGES, VALLIST_TYPES, type AttDef, type ClassesEdit, type ElementSpec, type ValList } from "../model/oddTypes.ts";
 import { validateXmlFragment } from "../model/templateValidation.ts";
 import { attributesOf, type ElementAttribute, type TeiIndex } from "../schema/teiIndex.ts";
 import { ADD, TRASH } from "./icons.ts";
@@ -39,7 +39,7 @@ export class SchemaPanel extends LitElement {
   declare parentSpec?: ElementSpec;
   declare parentName?: string;
   /** Show the nth of the parts kept as written in the XML source; none when the host can't. */
-  declare onReveal?: (n?: number) => void;
+  declare onReveal?: (n?: number | string) => void;
   /** Show a TEI module, from the pill naming the element's. */
   declare onModule?: (module: string) => void;
   /** Remove the whole elementSpec; none while the element has none yet. */
@@ -47,6 +47,8 @@ export class SchemaPanel extends LitElement {
 
   /** Rows shown open, by ident. */
   private open = new Set<string>();
+  /** Parts the user chose to customize that the ODD doesn't customize yet. */
+  private customizing = new Set<"classes" | "content">();
   private shownSpec?: ElementSpec;
 
   createRenderRoot() {
@@ -61,7 +63,7 @@ export class SchemaPanel extends LitElement {
   render(): TemplateResult {
     const spec = this.spec;
     if (!spec) return html`<div class="empty-main">Select a module or an element on the left.</div>`;
-    if (spec !== this.shownSpec && spec.ident !== this.shownSpec?.ident) this.open.clear();
+    if (spec !== this.shownSpec && spec.ident !== this.shownSpec?.ident) { this.open.clear(); this.customizing.clear(); }
     this.shownSpec = spec;
     const tei = this.index?.elements[spec.ident];
     return html`
@@ -108,7 +110,7 @@ export class SchemaPanel extends LitElement {
   private rows(spec: ElementSpec): Row[] {
     const defs = spec.attributes ?? [];
     const parentDefs = this.parentSpec?.attributes ?? [];
-    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, classesOf(spec)) : []).map((tei) => ({ ident: tei.ident, tei }));
+    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, this.classes(spec).own ? this.classes(spec).chips.filter((c) => c.state !== "deleted" && c.key.startsWith("att.")).map((c) => c.key) : undefined) : []).map((tei) => ({ ident: tei.ident, tei }));
     const byIdent = new Map(rows.map((r) => [r.ident, r]));
     const row = (ident: string) => {
       let r = byIdent.get(ident);
@@ -345,47 +347,130 @@ export class SchemaPanel extends LitElement {
 
   /** content, classes, constraintSpec and the rest: shown, not edited. */
   /**
-   * Classes and content model, read-only: the ODD's own where it has them, else
-   * TEI's. A <classes> with mode="change" or "add" adds to TEI's and may delete.
+   * The element's classes: TEI's, with what the ODD (or a pending edit) adds and
+   * deletes. A <classes> with mode="change" or "add" adds to TEI's, any other replaces them.
    */
-  private structure(spec: ElementSpec): TemplateResult | typeof nothing {
-    const tei = this.index?.elements[spec.ident];
-    const keptAt = (name: string) => spec.kept?.findIndex((c) => c.name === name) ?? -1;
-    const ci = keptAt("classes"), ki = keptAt("content");
-    if (!tei && ci < 0 && ki < 0) return nothing;
-    const own = ci >= 0 ? memberships(spec.kept![ci].xml) : undefined;
-    const merge = own && /^<classes\b[^>]*\bmode="(change|add)"/.test(spec.kept![ci].xml);
-    const base = own && !merge ? [] : [...(tei?.models ?? []), ...(tei?.classes ?? [])];
-    const chips: { key: string; state: "" | "added" | "deleted" }[] = base.map((key) => ({ key, state: "" }));
-    for (const m of own ?? []) {
+  private classes(spec: ElementSpec): { chips: Chip[]; own: boolean; tei: string[] } {
+    const t = this.index?.elements[spec.ident];
+    const tei = t ? [...(t.models ?? []), ...(t.classes ?? [])] : [];
+    let own: { members: { key: string; delete?: boolean }[]; merge: boolean } | undefined;
+    if (spec.classesEdit !== undefined) {
+      if (spec.classesEdit) own = { members: spec.classesEdit.members, merge: spec.classesEdit.mode === "change" };
+    } else {
+      const kept = spec.kept?.find((c) => c.name === "classes");
+      if (kept) own = { members: memberships(kept.xml), merge: /^<classes\b[^>]*\bmode="(change|add)"/.test(kept.xml) };
+    }
+    const chips: Chip[] = (own && !own.merge ? [] : tei).map((key) => ({ key, state: "" }));
+    for (const m of own?.members ?? []) {
       const at = chips.findIndex((c) => c.key === m.key);
       if (m.delete) { if (at >= 0) chips[at].state = "deleted"; continue; }
-      if (at < 0) chips.push({ key: m.key, state: merge ? "added" : "" });
+      if (at < 0) chips.push({ key: m.key, state: t ? "added" : "" });
     }
-    const content = ki >= 0 ? innerOf(spec.kept![ki].xml) : tei?.content;
-    const from = (mine: boolean, n: number) => mine
-      ? html`<span class="from-odd">this ODD</span>${this.onReveal
-          ? html`<button class="btn small go-source" title="Edit it in the XML source" @click=${() => this.onReveal?.(n)}>Edit</button>`
-          : nothing}`
-      : html`<span class="from-tei">TEI</span>`;
-    const row = (label: string, list: typeof chips) => html`
+    // replacing TEI's classes: what it leaves out shows as deleted
+    if (own && !own.merge && t) for (const key of tei) if (!chips.some((c) => c.key === key)) chips.push({ key, state: "deleted" });
+    return { chips, own: !!own, tei };
+  }
+
+  /** Write the classes `wanted`: for a TEI element only what differs from TEI's. */
+  private setClasses(spec: ElementSpec, wanted: string[]) {
+    const { tei } = this.classes(spec);
+    let edit: ClassesEdit | null;
+    if (this.index?.elements[spec.ident]) {
+      const members = [
+        ...wanted.filter((k) => !tei.includes(k)).map((key) => ({ key })),
+        ...tei.filter((k) => !wanted.includes(k)).map((key) => ({ key, delete: true })),
+      ];
+      edit = members.length ? { mode: "change", members } : null;
+    } else {
+      edit = wanted.length ? { members: wanted.map((key) => ({ key })) } : null;
+    }
+    spec.classesEdit = edit;
+    this.changed();
+  }
+
+  private ownContent(spec: ElementSpec): string | undefined {
+    if (spec.contentEdit !== undefined) return spec.contentEdit ?? undefined;
+    const kept = spec.kept?.find((c) => c.name === "content");
+    return kept ? innerOf(kept.xml) : undefined;
+  }
+
+  /** Classes and content model: TEI's until customized, then the ODD's, editable. */
+  private structure(spec: ElementSpec): TemplateResult | typeof nothing {
+    const tei = this.index?.elements[spec.ident];
+    if (!this.index) return nothing;
+    const { chips, own } = this.classes(spec);
+    const ownContent = this.ownContent(spec);
+    const editClasses = own || !tei || this.customizing.has("classes");
+    const editContent = ownContent !== undefined || !tei || this.customizing.has("content");
+    const live = chips.filter((c) => c.state !== "deleted").map((c) => c.key);
+    const content = ownContent ?? tei?.content ?? "";
+    const contentError = editContent ? validateXmlFragment(content) : undefined;
+    const source = (part: "classes" | "content", mine: boolean, editing: boolean) => html`
+      ${mine ? html`<span class="from-odd">this ODD</span>` : tei ? html`<span class="from-tei">TEI</span>` : nothing}
+      ${mine && this.onReveal && spec[part === "classes" ? "classesEdit" : "contentEdit"] === undefined
+        ? html`<button class="btn small go-source" title="Edit it in the XML source" @click=${() => this.onReveal?.(part)}>Source</button>`
+        : nothing}
+      ${!tei
+        ? nothing
+        : mine
+          ? html`<button class="btn small" title="Remove the ODD's ${part}: TEI's apply again" @click=${() => {
+              if (part === "classes") spec.classesEdit = null;
+              else spec.contentEdit = null;
+              this.customizing.delete(part);
+              this.changed();
+            }}>Restore TEI's</button>`
+          : editing
+            ? html`<button class="btn small" @click=${() => { this.customizing.delete(part); this.requestUpdate(); }}>Cancel</button>`
+            : html`<button class="btn small" @click=${() => { this.customizing.add(part); this.requestUpdate(); }}>Customize</button>`}`;
+    const row = (label: string, list: Chip[]) => html`
       <div class="struct-label">${label}</div>
       <div class="struct-chips">
         ${list.length
-          ? list.map((c) => html`<code class="class-chip ${c.state}" title=${c.state ? `${c.state} by this ODD` : ""}>${c.key}</code>`)
+          ? list.map((c) => html`<code class="class-chip ${c.state}" title=${c.state && tei ? `${c.state} by this ODD` : ""}>${c.key}${editClasses
+              ? c.state === "deleted"
+                ? html`<button aria-label="Bring back ${c.key}" title="Bring it back"
+                    @click=${() => this.setClasses(spec, [...live, c.key])}>↺</button>`
+                : html`<button aria-label="Remove ${c.key}" title="Remove"
+                    @click=${() => this.setClasses(spec, live.filter((k) => k !== c.key))}>×</button>`
+              : nothing}</code>`)
           : html`<span class="hint">none</span>`}
       </div>`;
+    const all = [...Object.keys(this.index.models ?? {}), ...Object.keys(this.index.classes)].filter((k) => !live.includes(k)).sort();
+    const add = (e: Event) => {
+      const input = e.target as HTMLInputElement, key = input.value.trim();
+      if (!key || !all.includes(key)) return;
+      input.value = "";
+      this.setClasses(spec, [...live, key]);
+    };
     return html`
       <div class="section structure">
-        <div class="section-head"><strong>Classes and content</strong>
-          <span>read-only here${ci < 0 || ki < 0 ? "; what the ODD doesn't set comes from TEI" : ""}</span></div>
+        <div class="section-head"><strong>Classes and content</strong></div>
         <div class="struct-grid">
           ${row("Model classes", chips.filter((c) => !c.key.startsWith("att.")))}
-          <div class="struct-src">${from(ci >= 0, ci)}</div>
+          <div class="struct-src">${source("classes", own, editClasses)}</div>
           ${row("Attribute classes", chips.filter((c) => c.key.startsWith("att.")))}
+          ${editClasses
+            ? html`<div class="struct-add">
+                <input class="odd-filter mono" list="struct-class-list" placeholder="Add class…"
+                  @change=${add} @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); add(e); } }} />
+                <datalist id="struct-class-list">${all.map((k) => html`<option value=${k}>${this.index!.models?.[k]?.desc ?? this.index!.classes[k]?.desc ?? ""}</option>`)}</datalist>
+              </div>`
+            : nothing}
           <div class="struct-label">Content</div>
-          <pre class="xml-view">${content ?? "(none: the element is empty)"}</pre>
-          <div class="struct-src">${from(ki >= 0, ki)}</div>
+          ${editContent
+            ? html`<div class="struct-content ${contentError ? "invalid" : ""}">
+                <oddity-cm-field language="xml" .value=${content}
+                  @cm-change=${(e: CustomEvent<string>) => {
+                    const v = e.detail;
+                    // TEI's content model typed back in, while the ODD has none: nothing to write
+                    spec.contentEdit = v.trim() ? v : null;
+                    if (spec.kept?.every((c) => c.name !== "content") && tei && v.trim() === (tei.content ?? "").trim()) spec.contentEdit = undefined;
+                    this.changed();
+                  }}></oddity-cm-field>
+                ${contentError ? html`<div class="field-error" role="alert">${contentError}</div>` : nothing}
+              </div>`
+            : html`<pre class="xml-view">${content || "(none: the element is empty)"}</pre>`}
+          <div class="struct-src">${source("content", ownContent !== undefined, editContent)}</div>
         </div>
       </div>`;
   }
@@ -430,10 +515,6 @@ function innerOf(xml: string): string {
   return lines.map((l) => l.slice(Number.isFinite(cut) ? cut : 0)).join("\n").trim();
 }
 
-/** The classes an elementSpec names in its own (kept as written) <classes>. */
-function classesOf(spec: ElementSpec): string[] {
-  const xml = spec.kept?.find((c) => c.name === "classes")?.xml ?? "";
-  return [...xml.matchAll(/<memberOf\b[^>]*\bkey="([^"]+)"/g)].map((m) => m[1]);
-}
+interface Chip { key: string; state: "" | "added" | "deleted" }
 
 customElements.define("oddity-schema-panel", SchemaPanel);

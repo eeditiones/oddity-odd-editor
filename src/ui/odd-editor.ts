@@ -240,9 +240,11 @@ export class OddEditor extends LitElement {
     if (this.previewSpec && this.view === "schema") {
       // the first edit of an element without elementSpec makes one
       const p = this.previewSpec;
-      if (!this.host || this.model?.xmlError || (!p.attributes?.length && !p.desc)) return;
+      if (!this.host || this.model?.xmlError || (!p.attributes?.length && !p.desc && !p.classesEdit && !p.contentEdit)) return;
+      if (validateElementSpecXml(p)) return;
       const mode = this.index?.elements[p.ident] ? "change" : "add";
-      this.apply(addSchemaSpec(this.host.read(), p.ident, mode, p.attributes, p.desc));
+      this.apply(addSchemaSpec(this.host.read(), p.ident, mode, p.attributes, p.desc,
+        { classesEdit: p.classesEdit || undefined, contentEdit: p.contentEdit || undefined }));
       return;
     }
     const spec = this.model?.elementSpecs[this.selected];
@@ -466,7 +468,7 @@ export class OddEditor extends LitElement {
       <oddity-schema-panel
         .spec=${spec}
         .onModule=${(key: string) => this.selectModule(key)}
-        .onReveal=${this.host?.revealSource && !this.previewSpec ? (n?: number) => this.revealKept(spec!.ident, n) : undefined}
+        .onReveal=${this.host?.revealSource && !this.previewSpec ? (n?: number | string) => this.revealKept(spec!.ident, n) : undefined}
         .onDelete=${spec && !this.previewSpec ? () => this.deleteSpec() : undefined}
         .index=${this.index}
         .parentSpec=${spec ? this.parentSpecOf(spec.ident) : undefined}
@@ -517,11 +519,12 @@ export class OddEditor extends LitElement {
    * elementSpec's start tag. A pending edit is
    * written first, so the offsets are those of the text as it is then.
    */
-  private revealKept(ident: string, n?: number) {
+  private revealKept(ident: string, n?: number | string) {
     this.flush();
     const spec = this.model?.elementSpecs.find((s) => s.ident === ident);
     if (n !== undefined) {
-      const range = spec?.kept?.[n]?.range;
+      // by position, or by name (the first child of that name)
+      const range = (typeof n === "string" ? spec?.kept?.find((c) => c.name === n) : spec?.kept?.[n])?.range;
       if (range) this.host?.revealSource?.(range);
       return;
     }

@@ -86,8 +86,9 @@ export function moduleOf(index: TeiIndex, element: string): string | undefined {
  * left out; one it changes is merged into the inherited one.
  */
 export function attributesOf(index: TeiIndex, element: string, classes?: string[]): ElementAttribute[] {
-  // an element the ODD adds is not in TEI: it has what its attribute classes give it
-  const spec = index.elements[element] ?? (classes?.length ? { module: "", classes } : undefined);
+  // `classes` are the ODD's when it changes them; an element the ODD adds has only those
+  const tei = index.elements[element];
+  const spec = classes ? { ...(tei ?? { module: "" }), classes } : tei;
   if (!spec) return [];
   const result = new Map<string, ElementAttribute>();
   const deleted = new Set<string>();
