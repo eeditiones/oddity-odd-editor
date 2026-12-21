@@ -185,11 +185,12 @@ export class ElementSpecPanel extends LitElement {
           </div>`
         : nothing}
 
-      ${spec.otherChildren?.length
+      ${spec.otherChildren?.length || spec.attributes
         ? html`<div class="note">
             Also defines
-            ${spec.otherChildren.map((name) => html`<code>${name}</code> `)} —
-            not editable here, kept as-is when you save.
+            ${[...(spec.attributes ? ["attList"] : []), ...(spec.otherChildren ?? [])].map((name) => html`<code>${name}</code> `)} —
+            ${spec.attributes ? "attributes are edited in the Schema view" : ""}${spec.attributes && spec.otherChildren?.length ? "; the rest is" : ""}
+            ${spec.otherChildren?.length ? (spec.attributes ? "kept as it is when you save." : "not editable here, kept as it is when you save.") : "."}
           </div>`
         : nothing}
 

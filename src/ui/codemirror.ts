@@ -1,5 +1,5 @@
 import { LitElement, html } from "lit";
-import { EditorView, drawSelection, keymap } from "@codemirror/view";
+import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { xml } from "@codemirror/lang-xml";
@@ -41,6 +41,8 @@ const fieldTheme = EditorView.theme({
   "&.cm-focused": { outline: "none", borderColor: "var(--oddity-accent)" },
   ".cm-cursor": { borderLeftColor: "var(--oddity-fg)" },
   ".cm-activeLine": { backgroundColor: "transparent" },
+  // a hint such as TEI's description of an element: wrapped, greyed
+  ".cm-placeholder": { color: "var(--oddity-faint)", fontStyle: "italic", whiteSpace: "normal", display: "inline" },
   ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
     backgroundColor: "color-mix(in srgb, var(--oddity-accent) 40%, transparent) !important",
   },
@@ -57,9 +59,13 @@ export class CmField extends LitElement {
   static properties = {
     value: {},
     language: {},
+    placeholder: {},
   };
   declare value: string;
   declare language: "xml" | "css" | "xquery" | "text";
+  /** Shown greyed while the field is empty. */
+  declare placeholder?: string;
+  private placeholderConf = new Compartment();
   private view?: EditorView;
   private languageConf = new Compartment();
   /** Suppress cm-change while syncing the document from the value property. */
@@ -98,6 +104,7 @@ export class CmField extends LitElement {
         }
       }),
       this.languageConf.of(languageSupport(this.language)),
+      this.placeholderConf.of(this.placeholder ? placeholder(this.placeholder) : []),
     ];
     this.view = new EditorView({
       parent: host,
@@ -106,6 +113,11 @@ export class CmField extends LitElement {
   }
 
   updated(changed: Map<string, unknown>) {
+    if (changed.has("placeholder") && changed.get("placeholder") !== undefined && this.view) {
+      this.view.dispatch({
+        effects: this.placeholderConf.reconfigure(this.placeholder ? placeholder(this.placeholder) : []),
+      });
+    }
     // A rule's output can change from an XML format to a plain-text one
     if (changed.has("language") && changed.get("language") !== undefined && this.view) {
       this.view.dispatch({

@@ -1,8 +1,10 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import type { OddModel, ElementSpec, ModelNode } from "../model/oddTypes.ts";
+import type { OddModel, ElementSpec, ModelNode, ModuleRef } from "../model/oddTypes.ts";
 import { parseOdd } from "../model/oddModel.ts";
-import { addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, type EditResult } from "../model/edit.ts";
+import { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, type EditResult } from "../model/edit.ts";
+import { setModuleRef, chosen, type ModuleChoice } from "../model/schemaEdit.ts";
+import { elementsOf, loadTeiIndex, type TeiIndex } from "../schema/teiIndex.ts";
 import { normalizeXPathFields } from "../model/xpathUtils.ts";
 import { hasElementSpecClip, onClipChange, pasteElementSpec } from "./clipboard.ts";
 import { ModelOpenState, modelPathKey } from "./model-open-state.ts";
@@ -10,6 +12,10 @@ import { validateElementSpecXml } from "../model/templateValidation.ts";
 import { ADD, PASTE } from "./icons.ts";
 import { setXPathChecker, type XPathChecker } from "./hooks.ts";
 import "./elementspec-panel.ts";
+import "./module-panel.ts";
+import "./schema-panel.ts";
+import "./new-element-dialog.ts";
+import type { NewElement } from "../model/edit.ts";
 
 /** Reads and writes the ODD text shown in the editor. */
 export interface OddHost {
@@ -20,11 +26,25 @@ export interface OddHost {
   /** Switch the editor to the XML source. */
   showSource(): void;
   /**
+   * Show a part of the ODD in the XML source: the schema view offers this for the
+   * parts of an elementSpec it doesn't edit (content, constraintSpec, …) when the
+   * host has it. Offsets are into the text read() returns.
+   */
+  revealSource?(range: { start: number; end: number }): void;
+  /**
    * Check a predicate or parameter value once the user leaves its field: null when
    * fine, else an error or warning to show below the field. May answer with a Promise.
    */
   checkXPath?: XPathChecker;
+  /**
+   * What TEI defines (modules, elements, attributes), for the schema view. Without
+   * it, the editor loads tei-index.json from beside its script.
+   */
+  teiIndex?(): Promise<TeiIndex>;
 }
+
+/** Processing models, or schema customization. */
+export type OddView = "processing" | "schema";
 
 /**
  * The visual ODD editor: a list of elementSpecs on the left and the selected
@@ -38,25 +58,59 @@ export class OddEditor extends LitElement {
     model: { attribute: false, state: true },
     selected: { attribute: false, state: true },
     channel: { attribute: false },
+    view: { reflect: true },
   };
   declare model?: OddModel;
+  /** Which side of the ODD the form shows. */
+  declare view: OddView;
   declare selected: number;
   /** Output mode of the preview, to mark the rules that fire for it. */
   declare channel: string;
 
   host?: OddHost;
   private newIdent = "";
+  /** The name of a new element while the dialog asking about it is open. */
+  private newElement?: string;
+  private newElementError = "";
   private addError = "";
   private filter = "";
   private parentText?: string;
   private saveTimer?: number;
   private unsubClip?: () => void;
   private readonly modelOpenState = new ModelOpenState();
+  private index?: TeiIndex;
+  private indexError?: string;
+  /** The module shown in the schema view, instead of an elementSpec. */
+  private selectedModule?: string;
+  /** An element shown in the schema view that has no elementSpec yet: one is made on its first edit. */
+  private previewSpec?: ElementSpec;
+  private parentModel?: { text: string; model: OddModel };
 
   constructor() {
     super();
     this.selected = -1;
     this.channel = "";
+    this.view = "processing";
+  }
+
+  protected willUpdate(changed: Map<string, unknown>) {
+    if (changed.has("view") && this.view === "schema") this.loadIndex();
+  }
+
+  private loadIndex() {
+    if (this.index || !this.host) return;
+    loadTeiIndex(this.host.teiIndex?.bind(this.host)).then(
+      (index) => { this.index = index; this.indexError = undefined; this.requestUpdate(); },
+      (e: Error) => { this.indexError = e.message; this.requestUpdate(); },
+    );
+  }
+
+  /** Switch between processing models and schema customization. */
+  setView(view: OddView) {
+    if (view === this.view) return;
+    this.flush();
+    this.view = view;
+    this.dispatchEvent(new CustomEvent("odd-view", { detail: view, bubbles: true, composed: true }));
   }
 
   createRenderRoot() {
@@ -87,9 +141,12 @@ export class OddEditor extends LitElement {
       this.selected = -1;
       this.filter = "";
       this.addError = "";
+      this.selectedModule = undefined;
+      this.previewSpec = undefined;
       this.modelOpenState.clear();
     }
     this.reload();
+    if (this.view === "schema") this.loadIndex();
   }
 
   /** Re-read the ODD, e.g. after it changed outside the form. */
@@ -103,7 +160,11 @@ export class OddEditor extends LitElement {
     const specs = this.model.elementSpecs;
     if (selectIdent) {
       const i = specs.findIndex((s) => s.ident === selectIdent);
-      if (i >= 0) this.selected = i;
+      if (i >= 0) {
+        this.selected = i;
+        this.selectedModule = undefined;
+        this.previewSpec = undefined;
+      }
     }
     if (this.selected < 0 || this.selected >= specs.length) this.selected = specs.length ? 0 : -1;
     this.requestUpdate();
@@ -176,6 +237,14 @@ export class OddEditor extends LitElement {
 
   private save() {
     this.saveTimer = undefined;
+    if (this.previewSpec && this.view === "schema") {
+      // the first edit of an element without elementSpec makes one
+      const p = this.previewSpec;
+      if (!this.host || this.model?.xmlError || (!p.attributes?.length && !p.desc)) return;
+      const mode = this.index?.elements[p.ident] ? "change" : "add";
+      this.apply(addSchemaSpec(this.host.read(), p.ident, mode, p.attributes, p.desc));
+      return;
+    }
     const spec = this.model?.elementSpecs[this.selected];
     if (!this.host || !spec || this.model?.xmlError) return;
     // Invalid template or description markup stays in the form until fixed
@@ -204,8 +273,57 @@ export class OddEditor extends LitElement {
   private addSpec() {
     this.flush();
     if (!this.newIdent.trim()) return;
+    if (this.view === "schema") {
+      const ident = this.newIdent.trim();
+      if (this.index?.elements[ident]) {
+        this.openElement(ident);
+        this.newIdent = "";
+        return;
+      }
+      if (this.model?.elementSpecs.some((s) => s.ident === ident)) {
+        this.openElement(ident);
+        this.newIdent = "";
+        return;
+      }
+      if (this.index) {
+        // a new element: ask for its namespace, classes and content first
+        this.newElement = ident;
+        this.newElementError = "";
+        this.requestUpdate();
+        return;
+      }
+      this.apply(addSchemaSpec(this.host!.read(), ident, "add"));
+      if (!this.addError) this.newIdent = "";
+      return;
+    }
     this.apply(addSpec(this.host!.read(), this.newIdent, this.parentText));
     if (!this.addError) this.newIdent = "";
+  }
+
+  private createElement(el: NewElement) {
+    this.flush();
+    this.apply(addNewElement(this.host!.read(), el));
+    if (this.addError) {
+      // shown in the dialog, which stays open
+      this.newElementError = this.addError;
+      this.addError = "";
+    } else {
+      this.newElement = undefined;
+      this.newIdent = "";
+    }
+    this.requestUpdate();
+  }
+
+  private newElementDialog(): TemplateResult | typeof nothing {
+    if (this.newElement === undefined || !this.index || !this.host) return nothing;
+    return html`<oddity-new-element
+      .index=${this.index}
+      .ident=${this.newElement}
+      .namespaces=${addedNamespaces(this.host.read())}
+      .error=${this.newElementError}
+      .onCreate=${(el: NewElement) => this.createElement(el)}
+      .onCancel=${() => { this.newElement = undefined; this.requestUpdate(); }}
+    ></oddity-new-element>`;
   }
 
   private pasteSpec() {
@@ -238,30 +356,44 @@ export class OddEditor extends LitElement {
         <button class="btn" @click=${() => this.host?.showSource()}>Open source view</button>
       </div>`;
     }
-    const options = this.parentText && this.host ? inheritable(this.host.read(), this.parentText) : [];
+    const schema = this.view === "schema";
+    const options = schema
+      ? Object.keys(this.index?.elements ?? {}).filter((id) => !model.elementSpecs.some((s) => s.ident === id))
+      : this.parentText && this.host ? inheritable(this.host.read(), this.parentText) : [];
+    const addTitle = schema
+      ? "Pick a TEI element to customize, or type the name of a new one"
+      : options.length ? `Pick an element from ${model.meta.source} to override, or type a new one` : "Element name";
     return html`
       <aside class="odd-side">
         <div class="odd-meta">
           <span class="odd-title">${model.meta.title || model.meta.ident || "ODD"}</span>
           ${model.meta.source ? html`<span class="odd-source">source: ${model.meta.source}</span>` : nothing}
         </div>
+        <div class="oddity-switch" role="tablist" aria-label="View">
+          <button role="tab" aria-selected=${!schema} @click=${() => this.setView("processing")}>Processing</button>
+          <button role="tab" aria-selected=${schema} @click=${() => this.setView("schema")}>Schema</button>
+        </div>
         <div class="odd-add">
           <input
             type="text"
             list="odd-inheritable"
             placeholder="Add element…"
-            title=${options.length ? `Pick an element from ${model.meta.source} to override, or type a new one` : "Element name"}
+            title=${addTitle}
             .value=${live(this.newIdent)}
             @input=${(e: Event) => (this.newIdent = (e.target as HTMLInputElement).value)}
-            @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") this.addSpec(); }}
+            @keydown=${(e: KeyboardEvent) => {
+              // the Enter would otherwise go on to submit the dialog it opens
+              if (e.key === "Enter") { e.preventDefault(); this.addSpec(); }
+            }}
           />
           <datalist id="odd-inheritable">${options.map((id) => html`<option value=${id}></option>`)}</datalist>
           <button class="ibtn" aria-label="Add elementSpec" @click=${() => this.addSpec()}>${ADD}</button>
-          ${hasElementSpecClip()
+          ${!schema && hasElementSpecClip()
             ? html`<button class="ibtn" aria-label="Paste elementSpec" @click=${() => this.pasteSpec()}>${PASTE}</button>`
             : nothing}
         </div>
         ${this.addError ? html`<div class="odd-add-error">${this.addError}</div>` : nothing}
+        ${schema ? this.moduleList(model) : nothing}
         <div class="cap">ELEMENTSPECS</div>
         <input
           class="odd-filter"
@@ -273,16 +405,139 @@ export class OddEditor extends LitElement {
         />
         <div class="spec-list">${this.specList(model)}</div>
       </aside>
-      <div class="odd-main">
+      <div class="odd-main">${schema ? this.schemaMain(model) : html`
         <oddity-elementspec
           .spec=${model.elementSpecs[this.selected]}
           .specIndex=${this.selected}
           .channel=${this.channel}
           .modelOpenState=${this.modelOpenState}
           .onDelete=${() => this.deleteSpec()}
-        ></oddity-elementspec>
+        ></oddity-elementspec>`}
       </div>
+      ${this.newElementDialog()}
     `;
+  }
+
+  /** The modules TEI has, and any others the ODD names, with how much of each it takes. */
+  private moduleList(model: OddModel): TemplateResult {
+    const index = this.index;
+    const known = Object.keys(index?.modules ?? {});
+    const { refs, from } = this.effectiveModules(model);
+    const extra = refs.map((m) => m.key).filter((k): k is string => !!k && !known.includes(k));
+    return html`
+      <div class="cap" title=${from === undefined ? "" : from ? `none of its own: those of ${from}` : "none declared: all of TEI"}>
+        MODULES${from === undefined ? nothing : html` <span class="cap-note">${from ? `from ${from}` : "all of TEI"}</span>`}
+      </div>
+      <div class="module-list">
+        ${!index
+          ? html`<div class="module-wait">${this.indexError ?? "Loading TEI…"}</div>`
+          : [...known, ...extra].map((key) => {
+              const ref = refs.find((m) => m.key === key);
+              const all = elementsOf(index, key);
+              const n = ref ? (ref.include ? ref.include.length : all.length - (ref.except?.length ?? 0)) : 0;
+              return html`
+                <button class="spec-item module-item ${ref ? "used" : ""} ${key === this.selectedModule ? "active" : ""}"
+                  @click=${() => this.selectModule(key)}>
+                  <span class="ident">${key}</span>
+                  ${ref && all.length ? html`<span class="module-n">${n}/${all.length}</span>` : ref ? html`<span class="module-n">✓</span>` : nothing}
+                </button>`;
+            })}
+      </div>`;
+  }
+
+  private schemaMain(model: OddModel): TemplateResult {
+    if (this.indexError) return html`<div class="warn">${this.indexError}</div>`;
+    if (this.selectedModule) {
+      if (!this.index) return html`<div class="empty-main">Loading TEI…</div>`;
+      const key = this.selectedModule;
+      return html`<oddity-module-panel
+        .index=${this.index}
+        .module=${key}
+        .ref=${this.effectiveModules(model).refs.find((m) => m.key === key)}
+        .inherited=${this.effectiveModules(model).from}
+        .specs=${model.elementSpecs}
+        .onChoice=${(choice: ModuleChoice | null) => this.setModule(key, choice)}
+        .onOpen=${(ident: string) => this.openElement(ident)}
+      ></oddity-module-panel>`;
+    }
+    const spec = this.previewSpec ?? model.elementSpecs[this.selected];
+    return html`
+      ${spec ? this.notInSchema(model, spec) : nothing}
+      <oddity-schema-panel
+        .spec=${spec}
+        .onModule=${(key: string) => this.selectModule(key)}
+        .onReveal=${this.host?.revealSource && !this.previewSpec ? (n?: number) => this.revealKept(spec!.ident, n) : undefined}
+        .onDelete=${spec && !this.previewSpec ? () => this.deleteSpec() : undefined}
+        .index=${this.index}
+        .parentSpec=${spec ? this.parentSpecOf(spec.ident) : undefined}
+        .parentName=${model.meta.source}
+      ></oddity-schema-panel>`;
+  }
+
+  /** A note when the ODD selects modules but not the module of the element shown. */
+  private notInSchema(model: OddModel, spec: ElementSpec): TemplateResult | typeof nothing {
+    const module = this.index?.elements[spec.ident]?.module;
+    if (!module || spec.mode === "delete") return nothing;
+    const ref = this.effectiveModules(model).refs.find((m) => m.key === module);
+    if (ref && chosen(ref, elementsOf(this.index!, module)).includes(spec.ident)) return nothing;
+    return html`<div class="note">The ODD's moduleRefs leave out <code>${spec.ident}</code> (module <code>${module}</code>), so this customization has no effect on the schema.</div>`;
+  }
+
+  /**
+   * The modules the ODD's schema is made from: its own moduleRefs; with none, those
+   * of the ODD it builds on (schemaSpec/@source), and so on up; with none anywhere,
+   * all of TEI, as an ODD without schema customization gets.
+   */
+  private effectiveModules(model: OddModel): { refs: ModuleRef[]; from?: string } {
+    if (model.modules.length) return { refs: model.modules };
+    let text = this.parentText, source = model.meta.source;
+    for (let depth = 0; text && depth < 5; depth++) {
+      const parent = this.parsed(text);
+      if (parent.modules.length) return { refs: parent.modules.map(({ range, ...ref }) => (void range, ref)), from: source };
+      source = parent.meta.source;
+      text = source ? this.host?.parent(source) : undefined;
+    }
+    return { refs: Object.keys(this.index?.modules ?? {}).map((key) => ({ key })), from: "" };
+  }
+
+  /** Parsed parent ODDs, by text. */
+  private parsedCache = new Map<string, OddModel>();
+  private parsed(text: string): OddModel {
+    let model = this.parsedCache.get(text);
+    if (!model) {
+      if (this.parsedCache.size > 4) this.parsedCache.clear();
+      model = parseOdd(text);
+      this.parsedCache.set(text, model);
+    }
+    return model;
+  }
+
+  /**
+   * Show the nth kept child of an elementSpec in the source, or with no n the
+   * elementSpec's start tag. A pending edit is
+   * written first, so the offsets are those of the text as it is then.
+   */
+  private revealKept(ident: string, n?: number) {
+    this.flush();
+    const spec = this.model?.elementSpecs.find((s) => s.ident === ident);
+    if (n !== undefined) {
+      const range = spec?.kept?.[n]?.range;
+      if (range) this.host?.revealSource?.(range);
+      return;
+    }
+    // the whole spec: select its start tag, which is where its content model goes
+    if (!spec?.range || !this.host) return;
+    const close = this.host.read().indexOf(">", spec.range.start);
+    const end = close < 0 || close > spec.range.end ? spec.range.end : close + 1;
+    this.host.revealSource?.({ start: spec.range.start, end });
+  }
+
+  private parentSpecOf(ident: string): ElementSpec | undefined {
+    if (!this.parentText) return undefined;
+    if (this.parentModel?.text !== this.parentText) {
+      this.parentModel = { text: this.parentText, model: parseOdd(this.parentText) };
+    }
+    return this.parentModel.model.elementSpecs.find((s) => s.ident === ident);
   }
 
   /** Display order only: entries keep their index in the document. */
@@ -302,11 +557,62 @@ export class OddEditor extends LitElement {
   private select(index: number) {
     this.flush();
     this.selected = index;
+    this.selectedModule = undefined;
+    this.previewSpec = undefined;
+  }
+
+  private selectModule(key: string) {
+    this.flush();
+    this.selectedModule = key;
+    this.previewSpec = undefined;
+    this.requestUpdate();
+  }
+
+  /** Show an element in the schema view: its elementSpec, or a blank one until it is edited. */
+  private openElement(ident: string) {
+    this.flush();
+    const i = this.model?.elementSpecs.findIndex((s) => s.ident === ident) ?? -1;
+    this.selectedModule = undefined;
+    if (i >= 0) {
+      this.previewSpec = undefined;
+      this.selected = i;
+      this.scrollSelectedIntoView();
+    } else {
+      this.previewSpec = { ident, mode: "change", models: [] };
+    }
+    this.requestUpdate();
+  }
+
+  /**
+   * Write the moduleRef for one module. An ODD with none of its own first gets
+   * those it has from its parent or from TEI written out, as the change narrows them.
+   */
+  private setModule(key: string, choice: ModuleChoice | null) {
+    if (!this.host || !this.model) return;
+    this.flush();
+    const before = this.host.read();
+    let after = before;
+    const { refs, from } = this.effectiveModules(this.model);
+    let done = false;
+    if (from !== undefined) {
+      // in the order they had, the module changed in its place
+      for (const ref of refs) {
+        if (!ref.key) continue;
+        if (ref.key !== key) after = setModuleRef(after, ref.key, { include: ref.include, except: ref.except });
+        else {
+          after = setModuleRef(after, key, choice);
+          done = true;
+        }
+      }
+    }
+    if (!done) after = setModuleRef(after, key, choice);
+    if (after !== before) this.host.write(after);
+    this.reload();
   }
 
   private specList(model: OddModel): TemplateResult[] {
     return this.visibleSpecs(model).map(({ spec, index }) => html`
-      <button class="spec-item ${index === this.selected ? "active" : ""}" @click=${() => this.select(index)}>
+      <button class="spec-item ${index === this.selected && !this.selectedModule && !this.previewSpec ? "active" : ""}" @click=${() => this.select(index)}>
         <span class="ident">${spec.ident || "(no ident)"}</span>
         ${spec.mode ? html`<span class="mode-badge ${spec.mode}">${spec.mode}</span>` : nothing}
       </button>`);
