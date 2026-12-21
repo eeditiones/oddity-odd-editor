@@ -471,6 +471,7 @@ export class OddEditor extends LitElement {
         .onReveal=${this.host?.revealSource && !this.previewSpec ? (n?: number | string) => this.revealKept(spec!.ident, n) : undefined}
         .onDelete=${spec && !this.previewSpec ? () => this.deleteSpec() : undefined}
         .index=${this.index}
+        .modules=${new Set(this.effectiveModules(model).refs.map((m) => m.key).filter((k): k is string => !!k))}
         .parentSpec=${spec ? this.parentSpecOf(spec.ident) : undefined}
         .parentName=${model.meta.source}
       ></oddity-schema-panel>`;

@@ -47,6 +47,11 @@ export interface TeiIndex {
 export interface ElementAttribute extends TeiAttribute {
   /** The attribute class it is inherited from; undefined for the element's own. */
   from?: string;
+  /**
+   * Set when it comes through a class whose module the ODD doesn't use: that
+   * module. TEI then leaves the class, and so the attribute, out of the schema.
+   */
+  missingModule?: string;
 }
 
 let loading: Promise<TeiIndex> | undefined;
@@ -85,7 +90,7 @@ export function moduleOf(index: TeiIndex, element: string): string | undefined {
  * classes, depth first, as Roma lists them. An attribute the element deletes is
  * left out; one it changes is merged into the inherited one.
  */
-export function attributesOf(index: TeiIndex, element: string, classes?: string[]): ElementAttribute[] {
+export function attributesOf(index: TeiIndex, element: string, classes?: string[], modules?: Set<string>): ElementAttribute[] {
   // `classes` are the ODD's when it changes them; an element the ODD adds has only those
   const tei = index.elements[element];
   const spec = classes ? { ...(tei ?? { module: "" }), classes } : tei;
@@ -99,20 +104,25 @@ export function attributesOf(index: TeiIndex, element: string, classes?: string[
     else result.set(att.ident, { ...att });
   }
   const seen = new Set<string>();
-  const inherit = (cls: string, only?: string) => {
+  // `missing`: the module left out that cuts this class off, if one is
+  const inherit = (cls: string, only?: string, missing?: string) => {
     const c = index.classes[cls];
     if (!c) return;
+    missing ??= modules && c.module && !modules.has(c.module) ? c.module : undefined;
     for (const att of c.atts ?? []) {
       if (only && att.ident !== only) continue;
-      if (att.mode === "delete" || deleted.has(att.ident) || result.has(att.ident)) continue;
+      if (att.mode === "delete" || deleted.has(att.ident)) continue;
+      const had = result.get(att.ident);
+      // the same attribute by a path that keeps it wins
+      if (had && (missing || !had.missingModule)) continue;
       const change = changes.get(att.ident);
-      result.set(att.ident, { ...att, ...dropUndefined(change ?? {}), mode: undefined, from: cls });
+      result.set(att.ident, { ...att, ...dropUndefined(change ?? {}), mode: undefined, from: cls, ...(missing ? { missingModule: missing } : {}) });
     }
     if (only) return;
     for (const sup of c.classes ?? []) {
       if (seen.has(sup)) continue;
       seen.add(sup);
-      inherit(sup);
+      inherit(sup, undefined, missing);
     }
   };
   for (const [cls, key] of spec.attRefs ?? []) inherit(cls, key);

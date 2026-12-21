@@ -32,6 +32,7 @@ export class SchemaPanel extends LitElement {
     onReveal: { attribute: false },
     onModule: { attribute: false },
     onDelete: { attribute: false },
+    modules: { attribute: false },
   };
   declare spec: ElementSpec;
   declare index?: TeiIndex;
@@ -44,6 +45,8 @@ export class SchemaPanel extends LitElement {
   declare onModule?: (module: string) => void;
   /** Remove the whole elementSpec; none while the element has none yet. */
   declare onDelete?: () => void;
+  /** The TEI modules the ODD's schema uses: attribute classes of others don't apply. */
+  declare modules?: Set<string>;
 
   /** Rows shown open, by ident. */
   private open = new Set<string>();
@@ -110,7 +113,7 @@ export class SchemaPanel extends LitElement {
   private rows(spec: ElementSpec): Row[] {
     const defs = spec.attributes ?? [];
     const parentDefs = this.parentSpec?.attributes ?? [];
-    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, this.classes(spec).own ? this.classes(spec).chips.filter((c) => c.state !== "deleted" && c.key.startsWith("att.")).map((c) => c.key) : undefined) : []).map((tei) => ({ ident: tei.ident, tei }));
+    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, this.classes(spec).own ? this.classes(spec).chips.filter((c) => c.state !== "deleted" && c.key.startsWith("att.")).map((c) => c.key) : undefined, this.modules) : []).map((tei) => ({ ident: tei.ident, tei }));
     const byIdent = new Map(rows.map((r) => [r.ident, r]));
     const row = (ident: string) => {
       let r = byIdent.get(ident);
@@ -127,8 +130,8 @@ export class SchemaPanel extends LitElement {
       const r = row(def.ident);
       if (!r.def) r.parent = def;
     }
-    // what the ODDs change first, then TEI's order
-    const touched = (r: Row) => (r.def || r.parent ? 0 : 1);
+    // what the ODDs change first, then TEI's order; what a missing module takes away last
+    const touched = (r: Row) => (r.def || r.parent ? 0 : r.tei?.missingModule ? 2 : 1);
     return rows.map((r, i) => ({ r, i })).sort((a, b) => touched(a.r) - touched(b.r) || a.i - b.i).map(({ r }) => r);
   }
 
@@ -143,10 +146,13 @@ export class SchemaPanel extends LitElement {
   private attributeTable(spec: ElementSpec): TemplateResult {
     const rows = this.rows(spec);
     const changed = rows.filter((r) => r.def).length;
+    const missing = rows.filter((r) => r.tei?.missingModule && !r.def && !r.parent).length;
     return html`
       <div class="section-head schema-atts-head">
         <strong>Attributes</strong>
-        <span class="att-count">${rows.length}${changed ? html`, ${changed} customized` : nothing}</span>
+        <span class="att-count">${rows.length - missing}${changed ? html`, ${changed} customized` : nothing}${missing
+          ? html`, ${missing} more if their modules were used`
+          : nothing}</span>
         <button class="icon" aria-label="Add attribute" title="Add an attribute" @click=${() => this.addAttribute(spec)}>${ADD}</button>
       </div>
       ${!this.index ? html`<div class="note">Loading what TEI defines for this element…</div>` : nothing}
@@ -166,6 +172,20 @@ export class SchemaPanel extends LitElement {
       else this.open.add(r.ident);
       this.requestUpdate();
     };
+    const missing = r.tei?.missingModule && !r.def && !r.parent ? r.tei.missingModule : undefined;
+    if (missing) {
+      return html`
+        <div class="att unavailable" title="TEI leaves ${r.tei!.from} out while the ODD doesn't use module ${missing}">
+          <div class="att-head">
+            <span class="twisty"></span>
+            <span class="att-name">@${r.ident}</span>
+            <span class="att-from">${r.tei!.from}</span>
+            <span class="att-values">${this.valuesSummary(r)}</span>
+            <button class="module-pill" ?disabled=${!this.onModule} @click=${() => this.onModule?.(missing)}>${missing}</button>
+            <span class="att-missing">not used</span>
+          </div>
+        </div>`;
+    }
     return html`
       <div class="att ${state} ${isOpen ? "open" : ""}">
         <div class="att-head">

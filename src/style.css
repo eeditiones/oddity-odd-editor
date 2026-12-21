@@ -282,3 +282,6 @@
 :is(oddity-editor, #_) .struct-content oddity-cm-field { display: block; border: 1px solid var(--oddity-line); border-radius: 6px; font-size: 12px; }
 :is(oddity-editor, #_) .struct-content.invalid oddity-cm-field { border-color: var(--oddity-err); }
 :is(oddity-editor, #_) .struct-src { flex-wrap: wrap; justify-content: flex-end; }
+:is(oddity-editor, #_) .att.unavailable .att-head { opacity: .55; }
+:is(oddity-editor, #_) .att.unavailable .att-name { cursor: default; color: var(--oddity-muted); }
+:is(oddity-editor, #_) .att-missing { font-size: 11px; color: var(--oddity-faint); white-space: nowrap; }

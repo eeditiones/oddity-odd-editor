@@ -209,3 +209,15 @@ test('classes and content are written, replaced and removed', () => {
   assert.deepEqual(after3.kept ?? [], []);
   assert.equal(after3.attributes?.length, spec().attributes?.length);
 });
+
+test('attributes of a class whose module is not used are marked', async () => {
+  const { attributesOf } = await import('../src/schema/teiIndex.ts');
+  const index = JSON.parse(readFileSync(new URL('../dist/tei-index.json', import.meta.url), 'utf8'));
+  const all = attributesOf(index, 'p');
+  const some = attributesOf(index, 'p', undefined, new Set(['tei', 'core', 'header', 'textstructure']));
+  assert.equal(all.length, some.length);
+  assert.equal(all.find((a) => a.ident === 'corresp')?.missingModule, undefined);
+  assert.equal(some.find((a) => a.ident === 'corresp')?.missingModule, 'linking');
+  assert.equal(some.find((a) => a.ident === 'ana')?.missingModule, 'analysis');
+  assert.equal(some.find((a) => a.ident === 'rend')?.missingModule, undefined);
+});
