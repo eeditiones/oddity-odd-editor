@@ -53,6 +53,10 @@ Save with the button or Ctrl/⌘+Shift+S. The Source button switches to the XML.
     npm test        # unit tests of the text edits
     npm run build   # dist/index.js, dist/model.js (dependencies external), dist/tei-publisher.js (bundled)
 
+## The TEI index
+
+`dist/tei-index.json` holds TEI's modules, elements (with their classes and content models), model and attribute classes, and attributes, with their English descriptions, for one TEI release (`TEI_RELEASE` in `scripts/tei-index.mjs`). The build writes it when it is missing or made for another release, from that release's `p5subset.xml`, downloaded from the TEI Vault into `.cache/`. To build it from a local copy: `node scripts/tei-index.mjs path/to/p5subset.xml`. The TEI Guidelines are © the TEI Consortium, available under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) and the [BSD 2-Clause licence](https://opensource.org/license/bsd-2-clause).
+
 ## License
 
 GPL-3.0-or-later

@@ -2,8 +2,11 @@ import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ensureIndex } from "./scripts/tei-index.mjs";
 
 const serve = process.argv.includes("--serve");
+// what the schema view knows about TEI: dist/tei-index.json, beside the scripts
+await ensureIndex();
 const common = {
   bundle: true,
   format: "esm",
