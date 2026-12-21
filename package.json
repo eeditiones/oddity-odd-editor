@@ -40,6 +40,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
     "check": "tsc --noEmit -p .",
+    "pretest": "node scripts/tei-index.mjs",
     "test": "node --test 'test/*.test.ts'",
     "prepublishOnly": "npm run check && npm test && npm run build"
   },
