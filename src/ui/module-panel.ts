@@ -63,7 +63,6 @@ export class ModulePanel extends LitElement {
         ? html`<div class="note">
             This ODD declares no modules of its own, so its schema has
             ${this.inherited ? html`the modules of <code>${this.inherited}</code>` : "all of TEI"}.
-            A change here writes those out as moduleRefs in this ODD, which then decide.
           </div>`
         : nothing}
       ${all.length === 0
