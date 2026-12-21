@@ -4,13 +4,19 @@
     <meta charset="utf-8" />
     <title>odd-editor demo</title>
     <style>
-      body { margin: 0; height: 100vh; display: grid; grid-template-columns: 2fr 1fr; font-family: system-ui, sans-serif; }
+      body { margin: 0; height: 100vh; display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: auto minmax(0, 1fr); font-family: system-ui, sans-serif; }
+      header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #ddd; font-size: 13px; }
       oddity-editor { min-height: 0; }
       textarea { width: 100%; height: 100%; box-sizing: border-box; font: 12px ui-monospace, monospace; border: 0; border-left: 1px solid #ddd; padding: 8px; }
     </style>
     <script type="module" src="../dist/demo.js"></script>
   </head>
   <body>
+    <header>
+      <label for="odd">ODD</label>
+      <select id="odd"></select>
+      <span style="color: #777">edits stay in the page; reload or switch to start over</span>
+    </header>
     <oddity-editor></oddity-editor>
     <textarea id="text" spellcheck="false" aria-label="ODD text"></textarea>
   </body>

@@ -56,9 +56,10 @@ function cloneModel(model: ModelNode): ModelNode {
 }
 
 function stripElementSpec(spec: ElementSpec): ElementSpec {
-  const { range, hasUnmodeled, otherChildren, ...rest } = spec;
+  const { range, hasUnmodeled, otherChildren, kept, ...rest } = spec;
   void range;
   void hasUnmodeled;
   void otherChildren;
+  void kept;
   return JSON.parse(JSON.stringify(rest));
 }

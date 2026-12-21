@@ -25,6 +25,9 @@ const SPEC_RULE_TYPES: ModelType[] = ["model", "modelGrp", "modelSequence"];
  * `models` array for add / move / remove / duplicate; persistence flows up via
  * `odd-change`.
  */
+/** Parts of an elementSpec the schema view edits. */
+const SCHEMA_EDITED = new Set(["attList", "classes", "content"]);
+
 export class ElementSpecPanel extends LitElement {
   static properties = {
     spec: { attribute: false },
@@ -89,6 +92,18 @@ export class ElementSpecPanel extends LitElement {
    * `<desc>` may carry phrase-level markup such as `<gi>` and `<ref>`, and
    * flattening it would quietly drop that on the next save.
    */
+  /** What else the elementSpec holds: the schema view edits some of it, the rest is kept. */
+  private otherParts(spec: ElementSpec): TemplateResult | typeof nothing {
+    const all = [...(spec.attributes ? ["attList"] : []), ...(spec.otherChildren ?? [])];
+    const schema = all.filter((n) => SCHEMA_EDITED.has(n)), kept = all.filter((n) => !SCHEMA_EDITED.has(n));
+    if (!all.length) return nothing;
+    const names = (list: string[]) => list.map((n, i) => html`${i ? ", " : ""}<code>${n}</code>`);
+    return html`<div class="note">
+      ${schema.length ? html`<div>Also defines ${names(schema)} – edit ${schema.length > 1 ? "them" : "it"} in the Schema view.</div>` : nothing}
+      ${kept.length ? html`<div>Also defines ${names(kept)} – kept as written when you save.</div>` : nothing}
+    </div>`;
+  }
+
   private descField(spec: ElementSpec): TemplateResult {
     const error = validateXmlFragment(spec.desc ?? "");
     return html`
@@ -185,13 +200,7 @@ export class ElementSpecPanel extends LitElement {
           </div>`
         : nothing}
 
-      ${spec.otherChildren?.length
-        ? html`<div class="note">
-            Also defines
-            ${spec.otherChildren.map((name) => html`<code>${name}</code> `)} —
-            not editable here, kept as-is when you save.
-          </div>`
-        : nothing}
+      ${this.otherParts(spec)}
 
       ${this.descField(spec)}
 

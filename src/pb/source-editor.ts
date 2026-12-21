@@ -43,6 +43,17 @@ export class SourceEditor {
     if (text !== this.view.state.doc.toString()) this.view.setState(this.state(text));
   }
 
+  /** Select a range, scrolled into the middle of the view, and focus the editor. */
+  reveal(start: number, end: number): void {
+    const len = this.view.state.doc.length;
+    const anchor = Math.min(start, len), head = Math.min(end, len);
+    this.view.dispatch({
+      selection: { anchor, head },
+      effects: EditorView.scrollIntoView(anchor, { y: "center" }),
+    });
+    this.view.focus();
+  }
+
   destroy(): void {
     this.view.destroy();
   }

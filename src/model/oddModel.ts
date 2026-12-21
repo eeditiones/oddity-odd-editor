@@ -8,6 +8,7 @@ import {
   decodeAttrBreaks,
   dedentText,
   trimText,
+  forParser,
 } from "./xmlUtils.ts";
 import {
   type OddModel,
@@ -16,9 +17,11 @@ import {
   type ModelType,
   type Param,
   type Rendition,
+  type RawChild,
   isXmlTemplateOutput,
 } from "./oddTypes.ts";
 import { parseTemplateContent } from "./templateContent.ts";
+import { parseAttList, parseModuleRefs, rawChild } from "./schemaParts.ts";
 
 /**
  * Parse an ODD document's `<schemaSpec>` into the editor model. The reverse of
@@ -28,7 +31,7 @@ import { parseTemplateContent } from "./templateContent.ts";
  * the file.
  */
 export function parseOdd(text: string): OddModel {
-  const { cst, tokenVector } = parse(text);
+  const { cst, tokenVector } = parse(forParser(text));
   const ast = buildAst(cst as any, tokenVector);
 
   let schemaSpec: XMLElement | undefined;
@@ -48,6 +51,7 @@ export function parseOdd(text: string): OddModel {
     return {
       meta,
       elementSpecs: [],
+      modules: [],
       elementSpecIndent: "                ",
       indentUnit: "    ",
       empty: true,
@@ -82,6 +86,7 @@ export function parseOdd(text: string): OddModel {
   return {
     meta,
     elementSpecs,
+    modules: parseModuleRefs(schemaSpec),
     metaRange: { start: sp.startOffset, end: startTagEnd + 1 },
     schemaSpecBodyEnd: closeStart >= 0 ? closeStart : sp.endOffset,
     elementSpecIndent,
@@ -105,6 +110,7 @@ function parseElementSpec(text: string, el: XMLElement): ElementSpec {
   const models: ModelNode[] = [];
   let hasUnmodeled = false;
   const otherChildren = new Set<string>();
+  const kept: RawChild[] = [];
   for (const child of el.subElements) {
     const name = localName(child.name);
     if (MODEL_TYPES.has(name)) {
@@ -113,8 +119,9 @@ function parseElementSpec(text: string, el: XMLElement): ElementSpec {
         hasUnmodeled = true;
       }
       models.push(model);
-    } else if (name !== "desc") {
+    } else if (name !== "desc" && name !== "attList") {
       otherChildren.add(name);
+      kept.push({ ...rawChild(text, child), range: { start: child.position.startOffset, end: child.position.endOffset + 1 } });
     }
   }
   const spec: ElementSpec = {
@@ -131,6 +138,11 @@ function parseElementSpec(text: string, el: XMLElement): ElementSpec {
   }
   if (otherChildren.size > 0) {
     spec.otherChildren = [...otherChildren];
+    spec.kept = kept;
+  }
+  const attributes = parseAttList(text, el);
+  if (attributes) {
+    spec.attributes = attributes;
   }
   return spec;
 }

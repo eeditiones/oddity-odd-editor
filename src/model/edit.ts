@@ -7,8 +7,10 @@ import { buildAst } from '@xml-tools/ast';
 import { parseOdd } from './oddModel.ts';
 import { serializeElementSpec } from './oddSerialize.ts';
 import { spliceElementSpec } from './oddSplice.ts';
-import type { ElementSpec, OddModel } from './oddTypes.ts';
-import { attr, localName, visit } from './xmlUtils.ts';
+import type { AttDef, ElementSpec, OddModel } from './oddTypes.ts';
+import { attr, escapeXmlAttr, forParser, localName, visit } from './xmlUtils.ts';
+
+const escapeXmlText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export type EditResult = { text: string; ident?: string } | { error: string };
 
@@ -50,6 +52,63 @@ export function addSpec(text: string, ident: string, parentText?: string): EditR
   return { text: insertBeforeSchemaSpecEnd(text, model, block), ident: id };
 }
 
+/**
+ * Add an elementSpec for the schema view: no processing rules (TEI Publisher then
+ * keeps those of the parent ODD), mode="change" for an element TEI defines and
+ * mode="add" for a new one, with the attributes given.
+ */
+export function addSchemaSpec(text: string, ident: string, mode: 'change' | 'add', attributes?: AttDef[], desc?: string,
+  parts: Pick<ElementSpec, 'classesEdit' | 'contentEdit'> = {}): EditResult {
+  const model = parseOdd(text);
+  if (model.empty || model.schemaSpecBodyEnd === undefined) return { error: 'No <schemaSpec> found in this ODD.' };
+  const id = ident.trim(), error = validateIdent(id, definedIdents(model));
+  if (!id || error) return { error: error ?? 'Enter an element name.' };
+  const block = serializeElementSpec(model.elementSpecIndent, model.indentUnit, { ident: id, mode, desc, models: [], attributes, ...parts });
+  return { text: insertBeforeSchemaSpecEnd(text, model, block), ident: id };
+}
+
+/** What the "new element" dialog asks for. */
+export interface NewElement {
+  ident: string;
+  /** Namespace URI; none puts the element in the TEI namespace. */
+  ns?: string;
+  desc?: string;
+  /** Classes it is a member of, model and attribute classes alike. */
+  classes: string[];
+  /** The body of <content>, e.g. `<macroRef key="macro.phraseSeq"/>`. */
+  content?: string;
+}
+
+/** Add an elementSpec with mode="add" for an element TEI doesn't have. */
+export function addNewElement(text: string, el: NewElement): EditResult {
+  const model = parseOdd(text);
+  if (model.empty || model.schemaSpecBodyEnd === undefined) return { error: 'No <schemaSpec> found in this ODD.' };
+  const id = el.ident.trim(), error = validateIdent(id, definedIdents(model));
+  if (!id || error) return { error: error ?? 'Enter an element name.' };
+  const indent = model.elementSpecIndent, unit = model.indentUnit, inner = indent + unit;
+  const ns = el.ns?.trim() ? ` ns="${escapeXmlAttr(el.ns.trim())}"` : '';
+  const lines = [`${indent}<elementSpec ident="${escapeXmlAttr(id)}" mode="add"${ns}>`];
+  if (el.desc?.trim()) lines.push(`${inner}<desc>${escapeXmlText(el.desc.trim())}</desc>`);
+  if (el.classes.length) {
+    lines.push(`${inner}<classes>`);
+    for (const key of el.classes) lines.push(`${inner}${unit}<memberOf key="${escapeXmlAttr(key)}"/>`);
+    lines.push(`${inner}</classes>`);
+  }
+  if (el.content) lines.push(`${inner}<content>`, `${inner}${unit}${el.content}`, `${inner}</content>`);
+  lines.push(`${indent}</elementSpec>`);
+  return { text: insertBeforeSchemaSpecEnd(text, model, lines.join('\n')), ident: id };
+}
+
+/** Namespaces the ODD's own added elements use, most used first. */
+export function addedNamespaces(text: string): string[] {
+  const count = new Map<string, number>();
+  for (const m of text.matchAll(/<elementSpec\b[^>]*>/g)) {
+    const ns = /\bns="([^"]*)"/.exec(m[0])?.[1];
+    if (ns && ns !== 'http://www.tei-c.org/ns/1.0') count.set(ns, (count.get(ns) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([ns]) => ns);
+}
+
 /** Insert a copied spec, renaming it if its ident is taken. */
 export function pasteSpec(text: string, spec: ElementSpec): EditResult {
   const model = parseOdd(text);
@@ -88,7 +147,7 @@ let memoText: string | undefined, memoSpecs: Map<string, string> | undefined;
 /** Source of each `<elementSpec ident="…">`, keyed by ident. */
 export function extractElementSpecs(text: string): Map<string, string> {
   if (text === memoText && memoSpecs) return memoSpecs;
-  const { cst, tokenVector } = parse(text);
+  const { cst, tokenVector } = parse(forParser(text));
   const map = new Map<string, string>();
   visit(buildAst(cst as never, tokenVector), el => {
     if (localName(el.name) !== 'elementSpec') return;

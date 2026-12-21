@@ -1,7 +1,7 @@
 {
   "name": "@teipublisher/odd-editor",
   "version": "0.1.0",
-  "description": "Visual editor for TEI ODD processing model rules, shared by ODDity, OPM Studio and TEI Publisher",
+  "description": "Visual editor for TEI ODD processing model rules and schema customization, shared by ODDity, OPM Studio and TEI Publisher",
   "license": "GPL-3.0-or-later",
   "author": "e-editiones",
   "type": "module",
@@ -27,7 +27,8 @@
       "default": "./dist/model.js"
     },
     "./style.css": "./src/style.css",
-    "./tei-publisher.js": "./dist/tei-publisher.js"
+    "./tei-publisher.js": "./dist/tei-publisher.js",
+    "./tei-index.json": "./dist/tei-index.json"
   },
   "files": [
     "dist",
@@ -39,6 +40,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
     "check": "tsc --noEmit -p .",
+    "pretest": "node scripts/tei-index.mjs",
     "test": "node --test 'test/*.test.ts'",
     "prepublishOnly": "npm run check && npm test && npm run build"
   },

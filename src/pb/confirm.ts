@@ -1,31 +1,10 @@
-// Ask the user to confirm, in TEI Publisher's own dialog where the page has it.
-
-interface PbMessage extends HTMLElement {
-  confirm(title: string, message: string): Promise<unknown>;
-  updateComplete?: Promise<unknown>;
-}
-
-const escape = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+// Ask the user to confirm, in the editor's own dialog (styled like its other dialogs).
 
 /**
- * Resolves true when the user confirms. Uses pb-components' `<pb-message>`, which
- * the app's theme styles, when it is defined; else a native `<dialog>`.
- * `host` is where the dialog element is placed. Title and message are plain text.
+ * Resolves true when the user confirms. `host` is where the dialog element is
+ * placed. Title and message are plain text.
  */
-export async function confirmDialog(host: HTMLElement, title: string, message: string, ok = "OK", cancel = "Cancel"): Promise<boolean> {
-  if (customElements.get("pb-message")) {
-    const dialog = document.createElement("pb-message") as PbMessage;
-    host.append(dialog);
-    try {
-      await dialog.updateComplete;
-      return await dialog.confirm(escape(title), escape(message)).then(() => true, () => false);
-    } catch {
-      // an older pb-message without a working confirm: use our own
-    } finally {
-      dialog.remove();
-    }
-  }
+export function confirmDialog(host: HTMLElement, title: string, message: string, ok = "OK", cancel = "Cancel"): Promise<boolean> {
   return nativeConfirm(host, title, message, ok, cancel);
 }
 

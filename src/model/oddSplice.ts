@@ -8,6 +8,7 @@ import {
   serializeModels,
 } from "./oddSerialize.ts";
 import { escapeXmlAttr, indentText, innerXml, localName, trimText } from "./xmlUtils.ts";
+import { attDefsOf, attListOf, parseAttDef, serializeAttDef, serializeAttList, serializeClasses, serializeContent } from "./schemaParts.ts";
 
 /**
  * Rewrite an existing `<elementSpec>` in place instead of regenerating it.
@@ -49,18 +50,28 @@ export function spliceElementSpec(
     const tag = applyEdits(raw, attributes);
     const inner = indent + unit;
     const desc = spec.desc ? `${inner}<desc>${spec.desc}</desc>\n` : "";
+    const classes = spec.classesEdit ? serializeClasses(inner, unit, spec.classesEdit) : "";
+    const content = spec.contentEdit ? serializeContent(inner, unit, spec.contentEdit) : "";
+    const atts = spec.attributes?.length ? serializeAttList(inner, unit, spec.attributes) : "";
     const models = serializeModels(inner, unit, spec.models);
-    if (!desc && !models) {
+    if (!desc && !classes && !content && !atts && !models) {
       return indent + tag;
     }
     // A body is needed for a description or rules, so reopen the tag.
     const open = tag.replace(/\s*\/>$/, ">");
-    return `${indent}${open}\n${desc}${models}${indent}</${openName(raw, root)}>`;
+    return `${indent}${open}\n${desc}${classes}${content}${atts}${models}${indent}</${openName(raw, root)}>`;
   }
 
   const edits = [
     ...attributes,
     ...descEdit(raw, root, indent, unit, spec.desc),
+    ...schemaChildEdit(raw, root, indent, unit, "classes",
+      spec.classesEdit === undefined ? undefined : spec.classesEdit && serializeClasses(indent + unit, unit, spec.classesEdit),
+      (name) => BEFORE_CLASSES.has(name)),
+    ...schemaChildEdit(raw, root, indent, unit, "content",
+      spec.contentEdit === undefined ? undefined : spec.contentEdit && serializeContent(indent + unit, unit, spec.contentEdit),
+      (name) => BEFORE_CLASSES.has(name) || name === "classes"),
+    ...attListEdits(raw, root, indent, unit, spec),
     ...modelEdits(raw, root, indent, unit, spec),
   ];
   return indent + applyEdits(raw, edits);
@@ -170,6 +181,126 @@ function descEdit(
   // `<desc>` heads the content model, so a new one goes at the top of the body.
   const at = raw[bodyStart] === "\n" ? bodyStart + 1 : bodyStart;
   return [lineInsert(raw, at, indent, block)];
+}
+
+/** Children the ODD content model puts before an elementSpec's `<classes>`. */
+const BEFORE_CLASSES = new Set(["gloss", "altIdent", "equiv", "desc"]);
+
+/**
+ * Replace, insert or (block null) remove one child of the elementSpec, given as
+ * the lines to write; undefined leaves it alone. Only its first occurrence counts.
+ */
+function schemaChildEdit(
+  raw: string,
+  root: XMLElement,
+  indent: string,
+  unit: string,
+  name: string,
+  block: string | null | undefined,
+  before: (name: string) => boolean
+): Edit[] {
+  if (block === undefined) return [];
+  const bodyStart = root.syntax.openBody!.endOffset + 1;
+  const bodyEnd = root.syntax.closeBody?.startOffset ?? raw.length;
+  const existing = root.subElements.find((c) => localName(c.name) === name);
+  if (existing) {
+    const span = lineSpan(raw, existing.position, bodyStart, bodyEnd);
+    const ownLine = span.start === 0 || raw[span.start - 1] === "\n";
+    if (!block) return [{ ...span, text: "" }];
+    if (raw.slice(span.start, span.end) === block) return [];
+    return [{ ...span, text: ownLine ? block : block.trimStart() }];
+  }
+  if (!block) return [];
+  return [lineInsert(raw, insertOffset(raw, root, bodyStart, bodyEnd, before), indent, block)];
+}
+
+/** Children the ODD content model puts before an elementSpec's `<attList>`. */
+const BEFORE_ATTLIST = new Set(["gloss", "altIdent", "equiv", "desc", "classes", "content", "valList", "constraintSpec"]);
+
+/**
+ * Edits that bring the `<attDef>`s of the element's `<attList>` in line with
+ * `spec.attributes`. An attDef that still serializes as its source did is kept
+ * verbatim, as rules are; anything else in the attList (`attRef`, a nested
+ * `attList`, comments) stays where it is. An attList left with nothing is removed.
+ */
+function attListEdits(
+  raw: string,
+  root: XMLElement,
+  indent: string,
+  unit: string,
+  spec: ElementSpec
+): Edit[] {
+  const bodyStart = root.syntax.openBody!.endOffset + 1;
+  const bodyEnd = root.syntax.closeBody?.startOffset ?? raw.length;
+  const inner = indent + unit;
+  const wanted = spec.attributes ?? [];
+  const list = attListOf(root);
+
+  if (!list) {
+    if (!wanted.length) return [];
+    const at = insertOffset(raw, root, bodyStart, bodyEnd, (name) => BEFORE_ATTLIST.has(name));
+    return [lineInsert(raw, at, indent, serializeAttList(inner, unit, wanted))];
+  }
+
+  const defs = attDefsOf(list);
+  const texts = wanted.map((d) => serializeAttDef(inner + unit, unit, d));
+  const keys = defs.map((d) => serializeAttDef(inner + unit, unit, parseAttDef(raw, d)));
+  if (texts.join("") === keys.join("")) return [];
+
+  const listSpan = lineSpan(raw, list.position, bodyStart, bodyEnd);
+  const others = list.subElements.some((c) => localName(c.name) !== "attDef");
+  if (!wanted.length && !others) {
+    return [{ ...listSpan, text: "" }];
+  }
+  if (!list.syntax.openBody || list.syntax.isSelfClosing || !defs.length) {
+    if (!others) {
+      const ownLine = listSpan.start === 0 || raw[listSpan.start - 1] === "\n";
+      const xml = serializeAttList(inner, unit, wanted);
+      return [{ ...listSpan, text: ownLine ? xml : xml.trimStart() }];
+    }
+    // only attRefs and the like so far: the attDefs go after them
+    const close = list.syntax.closeBody!.startOffset;
+    return [lineInsert(raw, raw.lastIndexOf("\n", close - 1) + 1, inner, texts.join(""))];
+  }
+
+  const listStart = list.syntax.openBody.endOffset + 1;
+  const listEnd = list.syntax.closeBody?.startOffset ?? list.position.endOffset;
+  const spans = defs.map((d) => lineSpan(raw, d.position, listStart, listEnd));
+  const start = spans[0].start, end = spans[spans.length - 1].end;
+  const interleaved = list.subElements.some((c) =>
+    localName(c.name) !== "attDef" && c.position.startOffset < end && c.position.endOffset >= start);
+  if (interleaved) {
+    return spans.map((span, i) => ({ ...span, text: i === 0 ? texts.join("") : "" }));
+  }
+  const chunks: Chunk[] = defs.map((_, i) => ({
+    gap: i === 0 ? "" : raw.slice(spans[i - 1].end, spans[i].start),
+    body: raw.slice(spans[i].start, spans[i].end),
+    key: keys[i],
+  }));
+  return [{ start, end, text: rewriteRules(chunks, texts) }];
+}
+
+/**
+ * Where a new child goes: after the last child `before` accepts, or else before
+ * the first other child, or else on the line above the closing tag.
+ */
+function insertOffset(
+  raw: string,
+  root: XMLElement,
+  bodyStart: number,
+  bodyEnd: number,
+  before: (name: string) => boolean
+): number {
+  let after: number | undefined;
+  let first: number | undefined;
+  for (const child of root.subElements) {
+    const span = lineSpan(raw, child.position, bodyStart, bodyEnd);
+    if (before(localName(child.name))) after = span.end;
+    else first ??= span.start;
+  }
+  if (after !== undefined && (first === undefined || after <= first)) return after;
+  if (first !== undefined) return first;
+  return lineSpan(raw, { startOffset: bodyEnd, endOffset: bodyEnd - 1 }, bodyStart, bodyEnd).start;
 }
 
 /** One existing rule, with whatever sits between it and the rule before it. */

@@ -56,10 +56,84 @@ export interface ElementSpec {
   /** True when a rule inside holds markup the form does not model — and drops. */
   hasUnmodeled?: boolean;
   /**
-   * Names of the spec's non-rule children (`attList`, `content`, …). The form
-   * doesn't edit them, but they are spliced through unchanged on save.
+   * Names of the spec's children neither form edits (`content`, `classes`, …).
+   * They are spliced through unchanged on save.
    */
   otherChildren?: string[];
+  /** The source of those children, for showing them. */
+  kept?: RawChild[];
+  /**
+   * The `<attDef>`s of the spec's `<attList>`, for the schema view; undefined when
+   * it has none. Anything else in the `<attList>` (`attRef`, a nested `attList`)
+   * stays as written.
+   */
+  attributes?: AttDef[];
+  /**
+   * A new `<classes>` from the schema view, to replace the one written (null
+   * removes it). Not parsed: the parsed one is among `kept`.
+   */
+  classesEdit?: ClassesEdit | null;
+  /** The inside of a new `<content>` from the schema view; null removes it. */
+  contentEdit?: string | null;
+}
+
+/** A `<classes>`: mode="change" adds to TEI's classes, a member with delete leaves one. */
+export interface ClassesEdit {
+  mode?: "change";
+  members: { key: string; delete?: boolean }[];
+}
+
+/** A child element the form doesn't edit, kept as written. */
+export interface RawChild {
+  name: string;
+  /** Its source, lines after the first without the indentation of its own line. */
+  xml: string;
+  /** Where it is in the ODD text, for an elementSpec's own children. */
+  range?: { start: number; end: number };
+}
+
+/** An `<attDef>`: adds, changes, replaces or deletes an attribute. */
+export interface AttDef {
+  ident: string;
+  /** add, change, replace or delete; none in an elementSpec that adds the element. */
+  mode?: string;
+  /** req, rec, opt, … */
+  usage?: string;
+  /** Inner XML of its `<desc>`. */
+  desc?: string;
+  valList?: ValList;
+  /** Its other attributes (`ns`, `xml:id`, …): [name as written, value]. */
+  attrs?: [string, string][];
+  /** `<datatype>`, `<defaultVal>`, `<remarks>` and the like, kept as written. */
+  children?: RawChild[];
+}
+
+/** A `<valList>`: the values an attribute takes. */
+export interface ValList {
+  /** closed, semi or open. */
+  type?: string;
+  /** add, change, replace or delete. */
+  mode?: string;
+  items: ValItem[];
+}
+
+export interface ValItem {
+  ident: string;
+  mode?: string;
+  /** Inner XML of its `<desc>`. */
+  desc?: string;
+  /** `<gloss>`, `<paramList>` and the like, kept as written. */
+  children?: RawChild[];
+}
+
+/** A `<moduleRef>`: a TEI module, all of its elements or a choice of them. */
+export interface ModuleRef {
+  /** The module's name; undefined for a moduleRef pointing to a URL. */
+  key?: string;
+  include?: string[];
+  except?: string[];
+  /** Source offset range of the element. */
+  range?: { start: number; end: number };
 }
 
 export interface OddMeta {
@@ -76,6 +150,8 @@ export interface OddMeta {
 export interface OddModel {
   meta: OddMeta;
   elementSpecs: ElementSpec[];
+  /** The `<moduleRef>`s directly in `<schemaSpec>`, in document order. */
+  modules: ModuleRef[];
   /** Range of the `<schemaSpec>` start tag (for editing meta attributes). */
   metaRange?: { start: number; end: number };
   /** Offset of `</schemaSpec>` (insertion point for new elementSpecs). */
@@ -166,7 +242,16 @@ export const OUTPUTS = [...BASE_OUTPUTS, ...BASE_OUTPUTS.map((o) => `opm-${o}`)]
 export const SCOPES = ["before", "after"];
 
 /** elementSpec modes. */
-export const MODES = ["change", "add"];
+export const MODES = ["change", "add", "replace", "delete"];
+
+/** attDef modes. */
+export const ATT_MODES = ["add", "change", "replace", "delete"];
+
+/** attDef usage values. */
+export const USAGES: [string, string][] = [["req", "required"], ["rec", "recommended"], ["opt", "optional"], ["mwa", "mandatory when applicable"], ["rwa", "recommended when applicable"]];
+
+/** valList types. */
+export const VALLIST_TYPES = ["closed", "semi", "open"];
 
 /**
  * What the ODD content model permits on each kind of rule, after
