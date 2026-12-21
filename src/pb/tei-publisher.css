@@ -29,8 +29,3 @@
 :is(oddity-odd-editor, #_) .oddity-report pre { white-space: pre-wrap; font: 12px var(--oddity-mono); margin: 4px 0; }
 :is(oddity-odd-editor, #_) .oddity-source { flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--oddity-line); border-radius: 0 0 8px 8px; }
 :is(oddity-odd-editor, #_) .oddity-source .cm-editor { height: 100%; }
-:is(oddity-odd-editor, #_) .oddity-dialog { max-width: min(440px, calc(100vw - 32px)); padding: 18px 20px 16px; border: 1px solid var(--oddity-line); border-radius: 10px; background: var(--oddity-panel); color: var(--oddity-fg); box-shadow: 0 12px 40px rgba(0,0,0,.25); font: 13px/1.5 var(--oddity-sans); }
-:is(oddity-odd-editor, #_) .oddity-dialog::backdrop { background: rgba(0,0,0,.3); }
-:is(oddity-odd-editor, #_) .oddity-dialog h2 { margin: 0 0 8px; font: 600 15px var(--oddity-sans); }
-:is(oddity-odd-editor, #_) .oddity-dialog p { margin: 0 0 16px; }
-:is(oddity-odd-editor, #_) .oddity-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }

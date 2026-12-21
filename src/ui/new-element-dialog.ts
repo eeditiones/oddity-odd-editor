@@ -71,7 +71,7 @@ export class NewElementDialog extends LitElement {
   render(): TemplateResult {
     const set = (f: (v: string) => void) => (e: Event) => { f((e.target as HTMLInputElement).value); this.requestUpdate(); };
     return html`
-      <dialog class="oddity-new-element" @cancel=${(e: Event) => { e.preventDefault(); this.onCancel?.(); }}>
+      <dialog class="oddity-dialog oddity-new-element" @cancel=${(e: Event) => { e.preventDefault(); this.onCancel?.(); }}>
         <form @submit=${(e: Event) => this.create(e)}>
           <h2>New element</h2>
           <p class="hint">TEI ${this.index.release} has no element of this name, so the ODD adds one (mode="add").
