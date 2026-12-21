@@ -68,6 +68,19 @@ export interface ElementSpec {
    * stays as written.
    */
   attributes?: AttDef[];
+  /**
+   * A new `<classes>` from the schema view, to replace the one written (null
+   * removes it). Not parsed: the parsed one is among `kept`.
+   */
+  classesEdit?: ClassesEdit | null;
+  /** The inside of a new `<content>` from the schema view; null removes it. */
+  contentEdit?: string | null;
+}
+
+/** A `<classes>`: mode="change" adds to TEI's classes, a member with delete leaves one. */
+export interface ClassesEdit {
+  mode?: "change";
+  members: { key: string; delete?: boolean }[];
 }
 
 /** A child element the form doesn't edit, kept as written. */

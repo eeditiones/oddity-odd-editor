@@ -57,12 +57,13 @@ export function addSpec(text: string, ident: string, parentText?: string): EditR
  * keeps those of the parent ODD), mode="change" for an element TEI defines and
  * mode="add" for a new one, with the attributes given.
  */
-export function addSchemaSpec(text: string, ident: string, mode: 'change' | 'add', attributes?: AttDef[], desc?: string): EditResult {
+export function addSchemaSpec(text: string, ident: string, mode: 'change' | 'add', attributes?: AttDef[], desc?: string,
+  parts: Pick<ElementSpec, 'classesEdit' | 'contentEdit'> = {}): EditResult {
   const model = parseOdd(text);
   if (model.empty || model.schemaSpecBodyEnd === undefined) return { error: 'No <schemaSpec> found in this ODD.' };
   const id = ident.trim(), error = validateIdent(id, definedIdents(model));
   if (!id || error) return { error: error ?? 'Enter an element name.' };
-  const block = serializeElementSpec(model.elementSpecIndent, model.indentUnit, { ident: id, mode, desc, models: [], attributes });
+  const block = serializeElementSpec(model.elementSpecIndent, model.indentUnit, { ident: id, mode, desc, models: [], attributes, ...parts });
   return { text: insertBeforeSchemaSpecEnd(text, model, block), ident: id };
 }
 

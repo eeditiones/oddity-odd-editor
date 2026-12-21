@@ -8,7 +8,7 @@ import {
   serializeModels,
 } from "./oddSerialize.ts";
 import { escapeXmlAttr, indentText, innerXml, localName, trimText } from "./xmlUtils.ts";
-import { attDefsOf, attListOf, parseAttDef, serializeAttDef, serializeAttList } from "./schemaParts.ts";
+import { attDefsOf, attListOf, parseAttDef, serializeAttDef, serializeAttList, serializeClasses, serializeContent } from "./schemaParts.ts";
 
 /**
  * Rewrite an existing `<elementSpec>` in place instead of regenerating it.
@@ -50,19 +50,27 @@ export function spliceElementSpec(
     const tag = applyEdits(raw, attributes);
     const inner = indent + unit;
     const desc = spec.desc ? `${inner}<desc>${spec.desc}</desc>\n` : "";
+    const classes = spec.classesEdit ? serializeClasses(inner, unit, spec.classesEdit) : "";
+    const content = spec.contentEdit ? serializeContent(inner, unit, spec.contentEdit) : "";
     const atts = spec.attributes?.length ? serializeAttList(inner, unit, spec.attributes) : "";
     const models = serializeModels(inner, unit, spec.models);
-    if (!desc && !atts && !models) {
+    if (!desc && !classes && !content && !atts && !models) {
       return indent + tag;
     }
     // A body is needed for a description or rules, so reopen the tag.
     const open = tag.replace(/\s*\/>$/, ">");
-    return `${indent}${open}\n${desc}${atts}${models}${indent}</${openName(raw, root)}>`;
+    return `${indent}${open}\n${desc}${classes}${content}${atts}${models}${indent}</${openName(raw, root)}>`;
   }
 
   const edits = [
     ...attributes,
     ...descEdit(raw, root, indent, unit, spec.desc),
+    ...schemaChildEdit(raw, root, indent, unit, "classes",
+      spec.classesEdit === undefined ? undefined : spec.classesEdit && serializeClasses(indent + unit, unit, spec.classesEdit),
+      (name) => BEFORE_CLASSES.has(name)),
+    ...schemaChildEdit(raw, root, indent, unit, "content",
+      spec.contentEdit === undefined ? undefined : spec.contentEdit && serializeContent(indent + unit, unit, spec.contentEdit),
+      (name) => BEFORE_CLASSES.has(name) || name === "classes"),
     ...attListEdits(raw, root, indent, unit, spec),
     ...modelEdits(raw, root, indent, unit, spec),
   ];
@@ -173,6 +181,37 @@ function descEdit(
   // `<desc>` heads the content model, so a new one goes at the top of the body.
   const at = raw[bodyStart] === "\n" ? bodyStart + 1 : bodyStart;
   return [lineInsert(raw, at, indent, block)];
+}
+
+/** Children the ODD content model puts before an elementSpec's `<classes>`. */
+const BEFORE_CLASSES = new Set(["gloss", "altIdent", "equiv", "desc"]);
+
+/**
+ * Replace, insert or (block null) remove one child of the elementSpec, given as
+ * the lines to write; undefined leaves it alone. Only its first occurrence counts.
+ */
+function schemaChildEdit(
+  raw: string,
+  root: XMLElement,
+  indent: string,
+  unit: string,
+  name: string,
+  block: string | null | undefined,
+  before: (name: string) => boolean
+): Edit[] {
+  if (block === undefined) return [];
+  const bodyStart = root.syntax.openBody!.endOffset + 1;
+  const bodyEnd = root.syntax.closeBody?.startOffset ?? raw.length;
+  const existing = root.subElements.find((c) => localName(c.name) === name);
+  if (existing) {
+    const span = lineSpan(raw, existing.position, bodyStart, bodyEnd);
+    const ownLine = span.start === 0 || raw[span.start - 1] === "\n";
+    if (!block) return [{ ...span, text: "" }];
+    if (raw.slice(span.start, span.end) === block) return [];
+    return [{ ...span, text: ownLine ? block : block.trimStart() }];
+  }
+  if (!block) return [];
+  return [lineInsert(raw, insertOffset(raw, root, bodyStart, bodyEnd, before), indent, block)];
 }
 
 /** Children the ODD content model puts before an elementSpec's `<attList>`. */

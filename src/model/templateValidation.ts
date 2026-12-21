@@ -84,6 +84,10 @@ export function validateElementSpecXml(spec: ElementSpec): string | undefined {
   if (desc) {
     return `Description: ${desc}`;
   }
+  const content = validateXmlFragment(spec.contentEdit ?? "");
+  if (content) {
+    return `Content: ${content}`;
+  }
   return walkModels(spec.models, (model) => {
     const ruleDesc = validateXmlFragment(model.desc ?? "");
     if (ruleDesc) {

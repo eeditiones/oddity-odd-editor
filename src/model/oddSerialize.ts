@@ -2,7 +2,7 @@ import { type ElementSpec, type ModelNode, type Param, type Rendition, RULE_SCHE
 import { formatTemplateBody } from "./templateContent.ts";
 import { encodeAttrBreaks, escapeXmlAttr, indentText } from "./xmlUtils.ts";
 import { preferSingleQuotedStrings } from "./xpathUtils.ts";
-import { serializeAttList } from "./schemaParts.ts";
+import { serializeAttList, serializeClasses, serializeContent } from "./schemaParts.ts";
 
 /**
  * Serialize an editor {@link ElementSpec} back to ODD XML — the reverse of the
@@ -26,9 +26,11 @@ export function serializeElementSpec(
   const mode = serAttr("mode", spec.mode);
   const inner = indent + unit;
   const desc = spec.desc ? `${inner}<desc>${indentText(spec.desc, inner + unit)}</desc>\n` : "";
+  const classes = spec.classesEdit ? serializeClasses(inner, unit, spec.classesEdit) : "";
+  const content = spec.contentEdit ? serializeContent(inner, unit, spec.contentEdit) : "";
   const atts = spec.attributes?.length ? serializeAttList(inner, unit, spec.attributes) : "";
   const models = serializeModels(inner, unit, spec.models);
-  return `${indent}<elementSpec ident="${escapeXmlAttr(spec.ident)}"${mode}>\n${desc}${atts}${models}${indent}</elementSpec>`;
+  return `${indent}<elementSpec ident="${escapeXmlAttr(spec.ident)}"${mode}>\n${desc}${classes}${content}${atts}${models}${indent}</elementSpec>`;
 }
 
 /** A run of sibling rules, each on its own line and each ending in a newline. */

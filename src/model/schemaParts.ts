@@ -2,7 +2,7 @@
 // `<attDef>`s of an elementSpec's `<attList>`. Parsing and serializing; the text
 // edits are in oddSplice.ts and schemaEdit.ts.
 import type { XMLElement } from "@xml-tools/ast";
-import type { AttDef, ModuleRef, RawChild, ValItem, ValList } from "./oddTypes.ts";
+import type { AttDef, ClassesEdit, ModuleRef, RawChild, ValItem, ValList } from "./oddTypes.ts";
 import { attr, escapeXmlAttr, indentText, innerXml, localName, trimText } from "./xmlUtils.ts";
 
 /** The `<moduleRef>`s directly in `<schemaSpec>`. */
@@ -114,6 +114,21 @@ const BEFORE_DESC = new Set(["gloss", "altIdent", "equiv"]);
 const AFTER_VALLIST = new Set(["exemplum", "remarks"]);
 
 /** A whole `<attList>`, ending in a newline. */
+/** A `<classes>` at `indent`, ending in a newline. */
+export function serializeClasses(indent: string, unit: string, c: ClassesEdit): string {
+  const mode = c.mode ? ` mode="${c.mode}"` : "";
+  if (!c.members.length) return `${indent}<classes${mode}/>\n`;
+  const members = c.members
+    .map((m) => `${indent}${unit}<memberOf key="${escapeXmlAttr(m.key)}"${m.delete ? ' mode="delete"' : ""}/>\n`).join("");
+  return `${indent}<classes${mode}>\n${members}${indent}</classes>\n`;
+}
+
+/** A `<content>` at `indent` around `inner`, whose lines keep their relative indentation. */
+export function serializeContent(indent: string, unit: string, inner: string): string {
+  const lines = inner.replace(/\s+$/, "").split("\n").map((l) => (l.trim() ? `${indent}${unit}${l.replace(/\s+$/, "")}` : ""));
+  return `${indent}<content>\n${lines.join("\n")}\n${indent}</content>\n`;
+}
+
 export function serializeAttList(indent: string, unit: string, defs: AttDef[]): string {
   const inner = defs.map((d) => serializeAttDef(indent + unit, unit, d)).join("");
   return inner ? `${indent}<attList>\n${inner}${indent}</attList>\n` : `${indent}<attList/>\n`;

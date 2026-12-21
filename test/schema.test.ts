@@ -179,3 +179,33 @@ test('addNewElement writes namespace, classes and content', () => {
   assert.deepEqual(addedNamespaces(r.text), ['http://example.org/ns']);
   assert.ok('error' in addNewElement(r.text, { ident: 'foobar', classes: [] }));
 });
+
+test('classes and content are written, replaced and removed', () => {
+  const odd = fixture('tei_psalmy.odd');
+  const i = parseOdd(odd).elementSpecs.findIndex((s) => s.ident === 'div');
+  const spec = () => parseOdd(odd).elementSpecs[i];
+  // a <classes> goes before the existing <content>
+  const s1 = spec();
+  s1.classesEdit = { mode: 'change', members: [{ key: 'model.pLike' }, { key: 'att.typed', delete: true }] };
+  const t1 = updateSpec(odd, i, s1);
+  const after1 = parseOdd(t1).elementSpecs[i];
+  assert.deepEqual(after1.kept?.map((k) => k.name), ['classes', 'content']);
+  assert.match(after1.kept![0].xml, /<classes mode="change">\s*<memberOf key="model.pLike"\/>\s*<memberOf key="att.typed" mode="delete"\/>\s*<\/classes>/);
+  // replacing the content keeps everything else as it was
+  const s2 = parseOdd(t1).elementSpecs[i];
+  s2.contentEdit = '<macroRef key="macro.specialPara"/>';
+  const t2 = updateSpec(t1, i, s2);
+  const a = t1.split('\n'), b = t2.split('\n');
+  let head = 0, tail = 0;
+  while (a[head] === b[head]) head++;
+  while (a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  assert.deepEqual(b.slice(head, b.length - tail).map((l) => l.trim()), ['<macroRef key="macro.specialPara"/>']);
+  assert.match(t2, /<content>\n\s+<macroRef key="macro.specialPara"\/>\n\s+<\/content>/);
+  // removing both leaves the spec as it was without them
+  const s3 = parseOdd(t2).elementSpecs[i];
+  s3.classesEdit = null;
+  s3.contentEdit = null;
+  const after3 = parseOdd(updateSpec(t2, i, s3)).elementSpecs[i];
+  assert.deepEqual(after3.kept ?? [], []);
+  assert.equal(after3.attributes?.length, spec().attributes?.length);
+});
