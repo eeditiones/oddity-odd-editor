@@ -3,7 +3,7 @@ import { live } from "lit/directives/live.js";
 import { USAGES, VALLIST_TYPES, type AttDef, type ClassesEdit, type ElementSpec, type ValList } from "../model/oddTypes.ts";
 import { validateXmlFragment } from "../model/templateValidation.ts";
 import { attributesOf, type ElementAttribute, type TeiIndex } from "../schema/teiIndex.ts";
-import { ADD, TRASH } from "./icons.ts";
+import { ADD, EDIT, RESTORE, SOURCE, TRASH } from "./icons.ts";
 import "./codemirror.ts";
 
 /** One attribute as the table lists it: what TEI, the parent ODD and this ODD say. */
@@ -79,7 +79,7 @@ export class SchemaPanel extends LitElement {
           : nothing}
         <span class="spacer"></span>
         ${this.onReveal
-          ? html`<button class="btn small go-source" title="Show this elementSpec in the XML source" @click=${() => this.onReveal?.()}>Source</button>`
+          ? html`<button class="icon" aria-label="Show in source" title="Show this elementSpec in the XML source" @click=${() => this.onReveal?.()}>${SOURCE}</button>`
           : nothing}
         ${this.onDelete
           ? html`<button class="icon danger" aria-label="Delete elementSpec"
@@ -426,22 +426,22 @@ export class SchemaPanel extends LitElement {
     const content = ownContent ?? tei?.content ?? "";
     const contentError = editContent ? validateXmlFragment(content) : undefined;
     const source = (part: "classes" | "content", mine: boolean, editing: boolean) => html`
-      ${mine ? html`<span class="from-odd">this ODD</span>` : tei ? html`<span class="from-tei">TEI</span>` : nothing}
+      ${mine ? html`<span class="from-odd">this ODD</span>` : tei ? html`<span class="from-tei" title="Not customized: TEI's definition applies">inherited</span>` : nothing}
       ${mine && this.onReveal && spec[part === "classes" ? "classesEdit" : "contentEdit"] === undefined
-        ? html`<button class="btn small go-source" title="Edit it in the XML source" @click=${() => this.onReveal?.(part)}>Source</button>`
+        ? html`<button class="icon" aria-label="Show in source" title="Show the ODD's ${part} in the XML source" @click=${() => this.onReveal?.(part)}>${SOURCE}</button>`
         : nothing}
       ${!tei
         ? nothing
         : mine
-          ? html`<button class="btn small" title="Remove the ODD's ${part}: TEI's apply again" @click=${() => {
+          ? html`<button class="icon" aria-label="Restore TEI's" title="Restore TEI's ${part === "classes" ? "classes" : "content model"}: remove the ODD's" @click=${() => {
               if (part === "classes") spec.classesEdit = null;
               else spec.contentEdit = null;
               this.customizing.delete(part);
               this.changed();
-            }}>Restore TEI's</button>`
+            }}>${RESTORE}</button>`
           : editing
             ? html`<button class="btn small" @click=${() => { this.customizing.delete(part); this.requestUpdate(); }}>Cancel</button>`
-            : html`<button class="btn small" @click=${() => { this.customizing.add(part); this.requestUpdate(); }}>Customize</button>`}`;
+            : html`<button class="icon" aria-label="Customize" title="Customize TEI's ${part === "classes" ? "classes" : "content model"}" @click=${() => { this.customizing.add(part); this.requestUpdate(); }}>${EDIT}</button>`}`;
     const row = (label: string, list: Chip[]) => html`
       <div class="struct-label">${label}</div>
       <div class="struct-chips">
@@ -505,8 +505,8 @@ export class SchemaPanel extends LitElement {
         ${others.map(({ c, n }) => html`
           <details>
             <summary><code>${c.name}</code>${this.onReveal
-              ? html`<button class="btn small go-source" title="Edit it in the XML source"
-                  @click=${(e: Event) => { e.preventDefault(); this.onReveal?.(n); }}>Edit</button>`
+              ? html`<button class="icon" aria-label="Show in source" title="Edit it in the XML source"
+                  @click=${(e: Event) => { e.preventDefault(); this.onReveal?.(n); }}>${SOURCE}</button>`
               : nothing}</summary>
             <pre class="xml-view">${c.xml}</pre>
           </details>`)}
