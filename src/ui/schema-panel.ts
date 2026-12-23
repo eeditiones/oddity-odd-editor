@@ -5,6 +5,7 @@ import { validateXmlFragment } from "../model/templateValidation.ts";
 import { attributesOf, type ElementAttribute, type TeiIndex } from "../schema/teiIndex.ts";
 import { ADD, EDIT, RESTORE, SOURCE, TRASH } from "./icons.ts";
 import "./codemirror.ts";
+import { descText } from "./dom.ts";
 
 /** One attribute as the table lists it: what TEI, the parent ODD and this ODD say. */
 interface Row {
@@ -74,16 +75,18 @@ export class SchemaPanel extends LitElement {
         <span class="schema-ident">${spec.ident || "(no ident)"}</span>
         ${spec.mode ? html`<span class="mode-badge ${spec.mode}">${spec.mode}</span>` : nothing}
         ${tei
-          ? html`<button class="module-pill" title="TEI module ${tei.module}: show its elements" ?disabled=${!this.onModule}
+          ? html`<button class="module-pill" data-tip="TEI module ${tei.module}: show its elements" ?disabled=${!this.onModule}
               @click=${() => this.onModule?.(tei.module)}>${tei.module}</button>`
           : nothing}
         <span class="spacer"></span>
         ${this.onReveal
-          ? html`<button class="icon" aria-label="Show in source" title="Show this elementSpec in the XML source" @click=${() => this.onReveal?.()}>${SOURCE}</button>`
+          ? html`<button class="icon" aria-label="Show in source" data-tip-title="Show in source" data-tip="Show this elementSpec in the XML source" data-tip-place="left bottom"
+              @click=${() => this.onReveal?.()}>${SOURCE}</button>`
           : nothing}
         ${this.onDelete
           ? html`<button class="icon danger" aria-label="Delete elementSpec"
-              title=${spec.models.length ? "Delete this elementSpec, its processing models included" : "Delete this elementSpec"}
+              data-tip=${spec.models.length ? "Delete this elementSpec, its processing models included" : "Delete this elementSpec"}
+              data-tip-place="bottom left"
               @click=${() => this.onDelete?.()}>${TRASH}</button>`
           : nothing}
       </div>
@@ -153,7 +156,7 @@ export class SchemaPanel extends LitElement {
         <span class="att-count">${rows.length - missing}${changed ? html`, ${changed} customized` : nothing}${missing
           ? html`, ${missing} more if their modules were used`
           : nothing}</span>
-        <button class="icon" aria-label="Add attribute" title="Add an attribute" @click=${() => this.addAttribute(spec)}>${ADD}</button>
+        <button class="icon" aria-label="Add attribute" data-tip-title="Add attribute" data-tip="Add an attribute" @click=${() => this.addAttribute(spec)}>${ADD}</button>
       </div>
       ${!this.index ? html`<div class="note">Loading what TEI defines for this element…</div>` : nothing}
       <div class="att-table">
@@ -172,10 +175,13 @@ export class SchemaPanel extends LitElement {
       else this.open.add(r.ident);
       this.requestUpdate();
     };
+    // the description as a tooltip, readable while the attribute is closed: the ODD's, else TEI's
+    const desc = descText(r.def?.desc ?? r.parent?.desc) || descText(r.tei?.desc);
     const missing = r.tei?.missingModule && !r.def && !r.parent ? r.tei.missingModule : undefined;
     if (missing) {
+      const why = `TEI leaves ${r.tei!.from} out while the ODD doesn't use module ${missing}`;
       return html`
-        <div class="att unavailable" title="TEI leaves ${r.tei!.from} out while the ODD doesn't use module ${missing}">
+        <div class="att unavailable" data-tip-place="left top" data-tip-title=${desc ? why : nothing} data-tip=${desc || why}>
           <div class="att-head">
             <span class="twisty"></span>
             <span class="att-name">@${r.ident}</span>
@@ -189,11 +195,14 @@ export class SchemaPanel extends LitElement {
     return html`
       <div class="att ${state} ${isOpen ? "open" : ""}">
         <div class="att-head">
-          <button class="twisty" aria-label=${isOpen ? "Close" : "Open"} @click=${toggle}>${isOpen ? "▾" : "▸"}</button>
-          <button class="att-name" @click=${toggle}>@${r.def?.ident || r.ident.replace(/^\0.*/, "(new)")}</button>
-          <span class="att-from">${r.tei?.from ?? (r.tei ? "own" : "")}</span>
-          <span class="att-state ${state}">${state === "inherited" ? `from ${this.parentName ?? "parent"}` : state === "unchanged" ? "" : state}</span>
-          <span class="att-values">${this.valuesSummary(r)}</span>
+          <!-- the description tooltip covers the label only, not the controls after it -->
+          <div class="att-label" data-tip-place="left top" data-tip-title=${desc ? `@${r.def?.ident || r.ident.replace(/^\0.*/, "(new)")}` : nothing} data-tip=${desc || nothing}>
+            <button class="twisty" aria-label=${isOpen ? "Close" : "Open"} @click=${toggle}>${isOpen ? "▾" : "▸"}</button>
+            <button class="att-name" @click=${toggle}>@${r.def?.ident || r.ident.replace(/^\0.*/, "(new)")}</button>
+            <span class="att-from">${r.tei?.from ?? (r.tei ? "own" : "")}</span>
+            <span class="att-state ${state}">${state === "inherited" ? `from ${this.parentName ?? "parent"}` : state === "unchanged" ? "" : state}</span>
+            <span class="att-values">${this.valuesSummary(r)}</span>
+          </div>
           <select aria-label="usage" ?disabled=${state === "deleted"} @change=${(e: Event) => {
             const def = this.ensureDef(spec, r);
             def.usage = (e.target as HTMLSelectElement).value || undefined;
@@ -202,10 +211,11 @@ export class SchemaPanel extends LitElement {
             ${USAGES.map(([v, label]) => html`<option value=${v} ?selected=${usage === v}>${label}</option>`)}
           </select>
           ${state === "deleted" || state === "changed" || (state === "added" && (r.tei || r.parent))
-            ? html`<button class="btn small" title="Undo this ODD's change" @click=${() => this.restore(spec, r)}>Restore</button>`
+            ? html`<button class="btn small" data-tip="Undo this ODD's change" @click=${() => this.restore(spec, r)}>Restore</button>`
             : nothing}
           ${state !== "deleted"
-            ? html`<button class="icon danger" aria-label="Delete attribute" title=${state === "added" ? "Remove" : "Delete from the schema"}
+            ? html`<button class="icon danger" aria-label="Delete attribute" data-tip-title="Delete attribute" data-tip=${state === "added" ? "Remove" : "Delete from the schema"}
+                data-tip-place="right bottom"
                 @click=${() => this.deleteAttribute(spec, r)}>${TRASH}</button>`
             : nothing}
         </div>
@@ -213,15 +223,15 @@ export class SchemaPanel extends LitElement {
       </div>`;
   }
 
-  private valuesSummary(r: Row): string {
+  /** The values in short: the list's kind, then its first values, coloured like values in the processing view. */
+  private valuesSummary(r: Row): TemplateResult | string {
     const list = r.def?.valList ?? r.parent?.valList;
-    if (list) {
-      const n = list.items.length;
-      return `${list.type ?? "open"} list${list.mode && list.mode !== "replace" ? ` (${list.mode})` : ""}: ${list.items.slice(0, 4).map((i) => i.ident).join(", ")}${n > 4 ? ", …" : ""}`;
-    }
     const tv = r.tei?.values;
-    if (tv) return `${tv.type} list: ${tv.items.slice(0, 4).map(([i]) => i).join(", ")}${tv.items.length > 4 ? ", …" : ""}`;
-    return r.tei?.type ?? "";
+    const [kind, values] = list
+      ? [`${list.type ?? "open"} list${list.mode && list.mode !== "replace" ? ` (${list.mode})` : ""}`, list.items.map((i) => i.ident)]
+      : tv ? [`${tv.type} list`, tv.items.map(([i]) => i)] : [undefined, []];
+    if (kind === undefined) return r.tei?.type ?? "";
+    return html`${kind}: ${values.slice(0, 4).map((v, i) => html`${i ? ", " : ""}<span class="att-value">${v}</span>`)}${values.length > 4 ? ", …" : ""}`;
   }
 
   private attBody(spec: ElementSpec, r: Row, state: State): TemplateResult {
@@ -297,14 +307,14 @@ export class SchemaPanel extends LitElement {
             ${VALLIST_TYPES.map((t) => html`<option value=${t} ?selected=${list?.type === t}>${t}</option>`)}
           </select>
           ${list && (r.tei || r.parent)
-            ? html`<select aria-label="value list mode" title="How the list combines with TEI's" @change=${(e: Event) =>
+            ? html`<select aria-label="value list mode" data-tip="How the list combines with TEI's" @change=${(e: Event) =>
                 edit((l) => { l.mode = (e.target as HTMLSelectElement).value || undefined; })}>
                 ${["replace", "add", "change"].map((m) => html`<option value=${m} ?selected=${(list.mode ?? "add") === m}>${m}</option>`)}
               </select>`
             : nothing}
           ${list ? html`<button class="icon" aria-label="Add value" @click=${() => edit((l) => l.items.push({ ident: "" }))}>${ADD}</button>` : nothing}
           ${tei && (!list || list.items.length === 0)
-            ? html`<button class="btn small" title="Start from the values TEI suggests" @click=${() =>
+            ? html`<button class="btn small" data-tip="Start from the values TEI suggests" @click=${() =>
                 edit((l) => { l.type = l.type ?? tei.type; l.items = tei.items.map(([ident, desc]) => (desc ? { ident, desc } : { ident })); })}>Use TEI's values</button>`
             : nothing}
         </div>
@@ -426,14 +436,14 @@ export class SchemaPanel extends LitElement {
     const content = ownContent ?? tei?.content ?? "";
     const contentError = editContent ? validateXmlFragment(content) : undefined;
     const source = (part: "classes" | "content", mine: boolean, editing: boolean) => html`
-      ${mine ? html`<span class="from-odd">this ODD</span>` : tei ? html`<span class="from-tei" title="Not customized: TEI's definition applies">inherited</span>` : nothing}
+      ${mine ? html`<span class="from-odd">this ODD</span>` : tei ? html`<span class="from-tei" data-tip="Not customized: TEI's definition applies">inherited</span>` : nothing}
       ${mine && this.onReveal && spec[part === "classes" ? "classesEdit" : "contentEdit"] === undefined
-        ? html`<button class="icon" aria-label="Show in source" title="Show the ODD's ${part} in the XML source" @click=${() => this.onReveal?.(part)}>${SOURCE}</button>`
+        ? html`<button class="icon" aria-label="Show in source" data-tip-title="Show in source" data-tip="Show the ODD's ${part} in the XML source" @click=${() => this.onReveal?.(part)}>${SOURCE}</button>`
         : nothing}
       ${!tei
         ? nothing
         : mine
-          ? html`<button class="icon" aria-label="Restore TEI's" title="Restore TEI's ${part === "classes" ? "classes" : "content model"}: remove the ODD's" @click=${() => {
+          ? html`<button class="icon" aria-label="Restore TEI's" data-tip-title="Restore TEI's" data-tip="Restore TEI's ${part === "classes" ? "classes" : "content model"}: remove the ODD's" @click=${() => {
               if (part === "classes") spec.classesEdit = null;
               else spec.contentEdit = null;
               this.customizing.delete(part);
@@ -441,16 +451,16 @@ export class SchemaPanel extends LitElement {
             }}>${RESTORE}</button>`
           : editing
             ? html`<button class="btn small" @click=${() => { this.customizing.delete(part); this.requestUpdate(); }}>Cancel</button>`
-            : html`<button class="icon" aria-label="Customize" title="Customize TEI's ${part === "classes" ? "classes" : "content model"}" @click=${() => { this.customizing.add(part); this.requestUpdate(); }}>${EDIT}</button>`}`;
+            : html`<button class="icon" aria-label="Customize" data-tip-title="Customize" data-tip="Customize TEI's ${part === "classes" ? "classes" : "content model"}" @click=${() => { this.customizing.add(part); this.requestUpdate(); }}>${EDIT}</button>`}`;
     const row = (label: string, list: Chip[]) => html`
       <div class="struct-label">${label}</div>
       <div class="struct-chips">
         ${list.length
-          ? list.map((c) => html`<code class="class-chip ${c.state}" title=${c.state && tei ? `${c.state} by this ODD` : ""}>${c.key}${editClasses
+          ? list.map((c) => html`<code class="class-chip ${c.state}" data-tip=${c.state && tei ? `${c.state} by this ODD` : ""}>${c.key}${editClasses
               ? c.state === "deleted"
-                ? html`<button aria-label="Bring back ${c.key}" title="Bring it back"
+                ? html`<button aria-label="Bring back ${c.key}" data-tip="Bring it back"
                     @click=${() => this.setClasses(spec, [...live, c.key])}>↺</button>`
-                : html`<button aria-label="Remove ${c.key}" title="Remove"
+                : html`<button aria-label="Remove ${c.key}" data-tip="Remove"
                     @click=${() => this.setClasses(spec, live.filter((k) => k !== c.key))}>×</button>`
               : nothing}</code>`)
           : html`<span class="hint">none</span>`}
@@ -505,7 +515,7 @@ export class SchemaPanel extends LitElement {
         ${others.map(({ c, n }) => html`
           <details>
             <summary><code>${c.name}</code>${this.onReveal
-              ? html`<button class="icon" aria-label="Show in source" title="Edit it in the XML source"
+              ? html`<button class="icon" aria-label="Show in source" data-tip-title="Show in source" data-tip="Edit it in the XML source"
                   @click=${(e: Event) => { e.preventDefault(); this.onReveal?.(n); }}>${SOURCE}</button>`
               : nothing}</summary>
             <pre class="xml-view">${c.xml}</pre>

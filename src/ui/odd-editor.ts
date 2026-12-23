@@ -11,6 +11,7 @@ import { ModelOpenState, modelPathKey } from "./model-open-state.ts";
 import { validateElementSpecXml } from "../model/templateValidation.ts";
 import { ADD, PASTE } from "./icons.ts";
 import { setXPathChecker, type XPathChecker } from "./hooks.ts";
+import { installTooltips } from "./tooltip.ts";
 import "./elementspec-panel.ts";
 import "./module-panel.ts";
 import "./schema-panel.ts";
@@ -79,6 +80,7 @@ export class OddEditor extends LitElement {
   private parentText?: string;
   private saveTimer?: number;
   private unsubClip?: () => void;
+  private removeTooltips?: () => void;
   private readonly modelOpenState = new ModelOpenState();
   private index?: TeiIndex;
   private indexError?: string;
@@ -126,12 +128,15 @@ export class OddEditor extends LitElement {
     this.addEventListener("odd-moved", this.onMoved);
     this.addEventListener("spec-ident-change", this.onIdentChange);
     this.unsubClip = onClipChange(() => this.requestUpdate());
+    // Inside <oddity-odd-editor>, that element shows the tooltips for both.
+    if (!this.closest("oddity-odd-editor")) this.removeTooltips = installTooltips(this);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
     this.flush();
     this.unsubClip?.();
+    this.removeTooltips?.();
   }
 
   /** Show a (possibly different) ODD; keeps the selection when it is the same file. */
@@ -383,7 +388,8 @@ export class OddEditor extends LitElement {
             type="text"
             list="odd-inheritable"
             placeholder="Add element…"
-            title=${addTitle}
+            data-tip=${addTitle}
+            data-tip-place="left top"
             .value=${live(this.newIdent)}
             @input=${(e: Event) => (this.newIdent = (e.target as HTMLInputElement).value)}
             @keydown=${(e: KeyboardEvent) => {
@@ -392,9 +398,9 @@ export class OddEditor extends LitElement {
             }}
           />
           <datalist id="odd-inheritable">${options.map((id) => html`<option value=${id}></option>`)}</datalist>
-          <button class="ibtn" aria-label="Add elementSpec" @click=${() => this.addSpec()}>${ADD}</button>
+          <button class="ibtn" aria-label="Add elementSpec" @click=${() => this.addSpec()} data-tip="Add elementSpec" data-tip-place="right top">${ADD}</button>
           ${!schema && hasElementSpecClip()
-            ? html`<button class="ibtn" aria-label="Paste elementSpec" @click=${() => this.pasteSpec()}>${PASTE}</button>`
+            ? html`<button class="ibtn" aria-label="Paste elementSpec" @click=${() => this.pasteSpec()} data-tip="Paste elementSpec" data-tip-place="right top">${PASTE}</button>`
             : nothing}
         </div>
         ${this.addError ? html`<div class="odd-add-error">${this.addError}</div>` : nothing}
@@ -430,7 +436,7 @@ export class OddEditor extends LitElement {
     const { refs, from } = this.effectiveModules(model);
     const extra = refs.map((m) => m.key).filter((k): k is string => !!k && !known.includes(k));
     return html`
-      <div class="cap" title=${from === undefined ? "" : from ? `none of its own: those of ${from}` : "none declared: all of TEI"}>
+      <div class="cap" data-tip=${from === undefined ? nothing : from ? `This ODD lists no modules of its own, so it uses those of ${from}` : "This ODD lists no modules of its own, so it includes all of TEI"}>
         MODULES${from === undefined ? nothing : html` <span class="cap-note">${from ? `from ${from}` : "all of TEI"}</span>`}
       </div>
       <div class="module-list">

@@ -87,16 +87,17 @@ export class ModulePanel extends LitElement {
 
   private row(e: string, on: boolean, deleted: boolean, customized: boolean,
     toggle: (e: string, on: boolean) => void): TemplateResult {
-    const spec = this.index.elements[e];
+    const desc = this.index.elements[e]?.desc ?? "";
     return html`
-      <div class="element-row ${on && !deleted ? "" : "off"}">
+      <div class="element-row ${on && !deleted ? "" : "off"}"
+        data-tip-place="left top" data-tip-title=${desc ? `Attributes of ${e}` : nothing} data-tip=${desc || `Attributes of ${e}`}>
         <input type="checkbox" aria-label=${`include ${e}`} .checked=${live(on && !deleted)} ?disabled=${deleted}
-          title=${deleted ? "Removed by an elementSpec with mode=\"delete\"" : ""}
+          data-tip=${deleted ? "Removed by an elementSpec with mode=\"delete\"" : nothing}
           @change=${(ev: Event) => toggle(e, (ev.target as HTMLInputElement).checked)} />
-        <button class="element-name" title="Attributes of ${e}" @click=${() => this.onOpen?.(e)}>${e}</button>
+        <button class="element-name" @click=${() => this.onOpen?.(e)}>${e}</button>
         ${customized ? html`<span class="mode-badge">customized</span>` : nothing}
         ${deleted ? html`<span class="mode-badge delete">deleted</span>` : nothing}
-        <span class="element-desc">${spec?.desc ?? ""}</span>
+        <span class="element-desc">${desc}</span>
       </div>`;
   }
 }

@@ -59,7 +59,7 @@
 :is(.oddity-menu, #_) hr { border: 0; border-top: 1px solid var(--oddity-line-2); margin: 4px 2px; }
 
 /* ODD visual editor (src/ui/odd), after ODDity's form; layout per design 4b */
-:is(oddity-editor, #_) { flex: 1; min-height: 0; display: grid; grid-template-columns: 188px minmax(0, 1fr); background: var(--oddity-panel); }
+:is(oddity-editor, #_) { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(188px, 16vw, 260px) minmax(0, 1fr); background: var(--oddity-panel); }
 :is(oddity-editor, #_)[hidden] { display: none; }
 :is(oddity-editor, #_) button { font: inherit; color: inherit; }
 :is(oddity-editor, #_) input[type=text], :is(oddity-editor, #_) input[type=search], :is(oddity-editor, #_) select, :is(oddity-editor, #_) textarea { font: var(--oddity-size, 12.5px) var(--oddity-sans); height: calc(var(--oddity-size, 12.5px) + 17.5px); padding: 0 8px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); color: var(--oddity-fg); min-width: 0; }
@@ -164,7 +164,7 @@
 
 /* the Processing / Schema switch */
 :is(oddity-editor, #_) .oddity-switch { flex: none; display: flex; border: 1px solid var(--oddity-btn-line); border-radius: 6px; overflow: hidden; }
-:is(oddity-editor, #_) .oddity-switch button { flex: 1; height: 26px; background: var(--oddity-panel); color: var(--oddity-muted); font: 500 12px var(--oddity-sans); cursor: pointer; }
+:is(oddity-editor, #_) .oddity-switch button { flex: 1; height: 26px; margin: 0; padding: 0 10px; border: 0; border-radius: 0; box-shadow: none; background: var(--oddity-panel); color: var(--oddity-muted); font: 500 12px var(--oddity-sans); cursor: pointer; }
 :is(oddity-editor, #_) .oddity-switch button + button { border-left: 1px solid var(--oddity-btn-line); }
 :is(oddity-editor, #_) .oddity-switch button[aria-selected=true] { background: var(--oddity-accent-soft); color: var(--oddity-accent); }
 
@@ -189,7 +189,7 @@
 :is(oddity-editor, #_) .element-list { border: 1px solid var(--oddity-line); border-radius: 7px; overflow: hidden; }
 :is(oddity-editor, #_) .element-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; min-height: 32px; }
 :is(oddity-editor, #_) .element-row + .element-row { border-top: 1px solid var(--oddity-line-2); }
-:is(oddity-editor, #_) .element-name { flex: none; font: 500 12.5px var(--oddity-mono); cursor: pointer; }
+:is(oddity-editor, #_) .element-name { flex: none; font: 500 12.5px var(--oddity-mono); color: var(--oddity-tag); cursor: pointer; }
 :is(oddity-editor, #_) .element-name:hover { color: var(--oddity-accent); text-decoration: underline; }
 :is(oddity-editor, #_) .element-row.off .element-name { color: var(--oddity-muted); }
 :is(oddity-editor, #_) .element-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--oddity-faint); }
@@ -200,9 +200,11 @@
 :is(oddity-editor, #_) .att-table { border: 1px solid var(--oddity-line); border-radius: 7px; }
 :is(oddity-editor, #_) .att + .att { border-top: 1px solid var(--oddity-line-2); }
 :is(oddity-editor, #_) .att.open { background: var(--oddity-panel-2); }
+:is(oddity-editor, #_) .att:not(.unavailable) > .att-head:hover { background: var(--oddity-panel-2); }
 :is(oddity-editor, #_) .att-head { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 8px; min-height: 34px; }
+:is(oddity-editor, #_) .att-label { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; }
 :is(oddity-editor, #_) .att-head .twisty { cursor: pointer; width: 14px; font-size: 13px; line-height: 1; color: var(--oddity-muted); }
-:is(oddity-editor, #_) .att-name { flex: none; font: 500 12.5px var(--oddity-mono); cursor: pointer; }
+:is(oddity-editor, #_) .att-name { flex: none; font: 500 12.5px var(--oddity-mono); color: var(--oddity-attr); cursor: pointer; }
 :is(oddity-editor, #_) .att.deleted .att-name { text-decoration: line-through; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .att-from { flex: none; font: 11px var(--oddity-mono); color: var(--oddity-faint); }
 :is(oddity-editor, #_) .att-state { flex: none; font: 600 9.5px var(--oddity-sans); border-radius: 999px; padding: 1px 6px; }
@@ -212,6 +214,8 @@
 :is(oddity-editor, #_) .att-state.deleted { background: var(--oddity-warn-bg); color: var(--oddity-str); }
 :is(oddity-editor, #_) .att-state.inherited { background: var(--oddity-hover); color: var(--oddity-muted); }
 :is(oddity-editor, #_) .att-values { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px var(--oddity-mono); color: var(--oddity-muted); }
+:is(oddity-editor, #_) .att-value { color: var(--oddity-str); }
+:is(oddity-editor, #_) .att.deleted .att-value, :is(oddity-editor, #_) .att.unavailable .att-value { color: inherit; }
 :is(oddity-editor, #_) .att-head select { height: 26px; width: 120px; font-size: 12px; }
 :is(oddity-editor, #_) .btn.small { height: 24px; padding: 0 8px; font-size: 11.5px; }
 :is(oddity-editor, #_) .att-body { padding: 2px 12px 12px 26px; display: flex; flex-direction: column; gap: 10px; }
@@ -290,3 +294,10 @@
 :is(oddity-editor, #_) .att.unavailable .att-head { opacity: .55; }
 :is(oddity-editor, #_) .att.unavailable .att-name { cursor: default; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .att-missing { font-size: 11px; color: var(--oddity-faint); white-space: nowrap; }
+
+/* Tooltips (src/ui/tooltip.ts), styled like OPM Studio's: a manual popover inside the editor, so it takes its colours */
+:is(oddity-editor, oddity-odd-editor, #_) .oddity-tip { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: max-content; height: auto; max-width: min(280px, calc(100vw - 16px)); padding: 8px 10px; border: 1px solid var(--oddity-line); border-radius: 8px; background: var(--oddity-panel); color: var(--oddity-fg); box-shadow: 0 8px 28px rgba(0,0,0,.18); font: 12.5px/1.45 var(--oddity-sans); text-align: left; white-space: normal; overflow-wrap: anywhere; animation: oddity-tip-in .12s ease-out; }
+:is(oddity-editor, oddity-odd-editor, #_) .oddity-tip strong { display: block; margin-bottom: 2px; font-weight: 600; }
+:is(oddity-editor, oddity-odd-editor, #_) .oddity-tip span { color: var(--oddity-muted); }
+@keyframes oddity-tip-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :is(oddity-editor, oddity-odd-editor, #_) .oddity-tip { animation: none; } }

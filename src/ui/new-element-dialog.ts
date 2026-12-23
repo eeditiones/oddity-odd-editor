@@ -132,7 +132,7 @@ export class NewElementDialog extends LitElement {
               <input type="checkbox" .checked=${live(chosen.has(c))}
                 @change=${(e: Event) => toggle(c, (e.target as HTMLInputElement).checked)} />
               <code class="element-name">${c}</code>
-              <span class="element-desc" title=${all[c].desc ?? ""}>${all[c].desc ?? ""}</span>
+              <span class="element-desc" data-tip=${all[c].desc ?? ""}>${all[c].desc ?? ""}</span>
             </label>`)}
         </div>
       </fieldset>`;

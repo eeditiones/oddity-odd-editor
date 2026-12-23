@@ -6,6 +6,8 @@
 :is(oddity-odd-editor, #_) { display: flex; flex-direction: column; min-height: 0; height: var(--oddity-height, calc(100vh - 120px)); font: var(--oddity-size, 13px)/1.4 var(--oddity-sans, system-ui, sans-serif); }
 :is(oddity-odd-editor, #_) :is(oddity-editor, #_) { flex: 1; min-height: 0; border: 1px solid var(--oddity-line); border-radius: 0 0 8px 8px; }
 :is(oddity-odd-editor, #_) [hidden] { display: none !important; }
+/* on large screens, toolbar, form and source view stop growing and stay centered */
+:is(oddity-odd-editor, #_) > :is(.oddity-bar, .oddity-source, oddity-editor) { width: 100%; max-width: var(--oddity-max-width, 1440px); margin-inline: auto; box-sizing: border-box; }
 :is(oddity-odd-editor, #_) .oddity-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--oddity-line); border-top: 0; border-bottom: 0; border-radius: 0; background: var(--oddity-panel-2); color: var(--oddity-fg); }
 :is(oddity-odd-editor, #_) .oddity-bar .spacer { flex: 1; }
 :is(oddity-odd-editor, #_) .oddity-bar :is(select, button) { margin: 0; width: auto; box-shadow: none; }

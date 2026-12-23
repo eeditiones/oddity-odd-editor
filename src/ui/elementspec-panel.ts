@@ -167,18 +167,21 @@ export class ElementSpecPanel extends LitElement {
         </label>
         <span class="spacer"></span>
         <div class="spec-actions">
-          <button title="Add model" @click=${() => addModel("model")}>+ model</button>
-          <button title="Add modelSequence" @click=${() => addModel("modelSequence")}>+ sequence</button>
-          <button title="Add modelGrp" @click=${() => addModel("modelGrp")}>+ group</button>
+          <button data-tip="Add model" data-tip-place="left top" @click=${() => addModel("model")}>+ model</button>
+          <button data-tip="Add modelSequence" data-tip-place="bottom top" @click=${() => addModel("modelSequence")}>+ sequence</button>
+          <button data-tip="Add modelGrp" data-tip-place="bottom top" @click=${() => addModel("modelGrp")}>+ group</button>
           <button
             class="icon"
-            aria-label="Copy elementSpec"
+            data-tip="Copy elementSpec"
+            data-tip-place="bottom top"
             @click=${() => copyElementSpec(spec)}
           >${COPY}</button>
           ${hasModelClip()
             ? html`<button
                 class="icon"
                 aria-label="Paste model"
+                data-tip="Paste model"
+                data-tip-place="bottom top"
                 @click=${() => {
                   const c = pasteModel();
                   if (c) {
@@ -188,7 +191,7 @@ export class ElementSpecPanel extends LitElement {
                 }}
               >${PASTE}</button>`
             : nothing}
-          <button class="icon danger" aria-label="Delete element" @click=${() => this.onDelete?.()}>${TRASH}</button>
+          <button class="icon danger" data-tip="Delete element" data-tip-place="bottom top" @click=${() => this.onDelete?.()}>${TRASH}</button>
         </div>
       </div>
 

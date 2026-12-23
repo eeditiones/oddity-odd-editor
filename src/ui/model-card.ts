@@ -11,6 +11,7 @@ import {
   SCOPES,
   isXmlTemplateOutput,
 } from "../model/oddTypes.ts";
+import { descText } from "./dom.ts";
 import { onDragStart, onDragOver, onDragOverEnd, onDragLeave, onDrop, onDragEnd } from "./dnd.ts";
 import {
   copyModel,
@@ -27,16 +28,6 @@ import { XML_COMMANDS, keyLabel } from "./xmlCommands.ts";
 import { onXPathChecked, xpathProblem } from "./hooks.ts";
 
 const CUSTOM = "__custom__";
-
-/** A `<desc>` as one line of plain text, for the card header. */
-function descText(desc: string | undefined): string {
-  if (!desc) return "";
-  return desc
-    .replace(/<[^>]*>/g, "")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 let cardCount = 0;
 
@@ -158,7 +149,7 @@ export class ModelCard extends LitElement {
           <span
             class="grip"
             draggable="true"
-            title="Drag to reorder"
+            data-tip="Drag to reorder"
             @click=${(e: Event) => e.stopPropagation()}
           >⠿</span>
           <span class="twisty">${this.isOpen() ? "▾" : "▸"}</span>
@@ -173,10 +164,10 @@ export class ModelCard extends LitElement {
             ? html`<code class="pred">${m.predicate}</code>`
             : nothing}
           ${descText(m.desc)
-            ? html`<span class="head-desc" title=${descText(m.desc)}>${descText(m.desc)}</span>`
+            ? html`<span class="head-desc" data-tip=${descText(m.desc)}>${descText(m.desc)}</span>`
             : html`<span class="spacer"></span>`}
           ${this.fires
-            ? html`<span class="fires" title="Applies to this output mode whenever no rule above it matches">default</span>`
+            ? html`<span class="fires" data-tip="Applies to this output mode whenever no rule above it matches">default</span>`
             : nothing}
           ${this.toolbar()}
         </div>
@@ -299,7 +290,7 @@ export class ModelCard extends LitElement {
     }
     return html`<div
       class="schema-violation"
-      title="The ODD schema does not allow this on <${this.model
+      data-tip="The ODD schema does not allow this on <${this.model
         .type}>; it is dropped when this rule is saved."
     >
       ${render()}
@@ -568,7 +559,7 @@ export class ModelCard extends LitElement {
           <strong>Nested models</strong>
           ${allowed.map(
             (type) => html`<button
-              title="Add ${type}"
+              data-tip="Add ${type}"
               @click=${() => addModel(type)}
             >+ ${ADD_LABELS[type]}</button>`
           )}

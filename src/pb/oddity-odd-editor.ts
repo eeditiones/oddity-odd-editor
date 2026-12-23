@@ -5,6 +5,7 @@ import type { XPathProblem } from "../ui/hooks.ts";
 import { SourceEditor } from "./source-editor.ts";
 import { confirmDialog } from "./confirm.ts";
 import "../ui/odd-editor.ts";
+import { installTooltips } from "../ui/tooltip.ts";
 
 interface OddInfo {
   name: string;
@@ -88,6 +89,7 @@ export class OddityOddEditor extends LitElement {
     document.addEventListener("pb-login", this.onLogin);
     window.addEventListener("beforeunload", this.onBeforeUnload);
     document.addEventListener("keydown", this.onKeydown);
+    this.removeTooltips = installTooltips(this);
     this.whenPageReady((detail) => {
       this.endpoint ??= detail.endpoint ?? ".";
       this.ready = true;
@@ -98,6 +100,7 @@ export class OddityOddEditor extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.removeTooltips?.();
     document.removeEventListener("pb-login", this.onLogin);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     document.removeEventListener("keydown", this.onKeydown);
@@ -269,6 +272,7 @@ export class OddityOddEditor extends LitElement {
   }
 
   private toastTimer?: number;
+  private removeTooltips?: () => void;
 
   /**
    * Show a toast. One that reports success goes after a few seconds (not while the
@@ -357,15 +361,15 @@ export class OddityOddEditor extends LitElement {
               ${this.odds.map((o) => html`<option value="${o.name}.odd" ?selected=${`${o.name}.odd` === this.odd}>${o.label.replace(/\s+/g, " ").trim()} (${o.name}.odd)</option>`)}
             </select>`
           : html`<span class="oddity-name">${this.odd}</span>`}
-        ${this.dirty ? html`<span class="oddity-dirty" title="Unsaved changes">●</span>` : nothing}
+        ${this.dirty ? html`<span class="oddity-dirty" data-tip="Unsaved changes">●</span>` : nothing}
         <span class="spacer"></span>
         <div class="oddity-views" role="tablist">
-          <button role="tab" aria-selected=${this.view === "form"} @click=${() => this.switchView("form")}>Form</button>
-          <button role="tab" aria-selected=${this.view === "source"} @click=${() => this.switchView("source")}>Source</button>
+          <button role="tab" aria-selected=${this.view === "form"} @click=${() => this.switchView("form")} data-tip="Switch to form-based editor" data-tip-place="top bottom">Form</button>
+          <button role="tab" aria-selected=${this.view === "source"} @click=${() => this.switchView("source")} data-tip="Switch to source view" data-tip-place="top bottom">Source</button>
         </div>
-        <button class="btn" @click=${this.reload} ?disabled=${this.busy}>Reload</button>
+        <button class="btn" @click=${this.reload} ?disabled=${this.busy} data-tip="Reload the ODD – reverts to latest saved version" data-tip-place="top bottom">Reload</button>
         <button class="btn primary" @click=${() => this.save()} ?disabled=${this.busy || !this.canWrite}
-          title=${this.canWrite ? "Save and recompile (Ctrl/⌘+Shift+S)" : "Log in with write access to save"}>Save</button>
+          data-tip=${this.canWrite ? "Save and recompile (Ctrl/⌘+Shift+S)" : "Log in with write access to save"} data-tip-place="top bottom">Save</button>
       </div>
       ${this.message
         ? html`<div class="oddity-toast ${this.message.error ? "error" : ""}" role=${this.message.error ? "alert" : "status"}
