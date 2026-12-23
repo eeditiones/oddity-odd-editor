@@ -65,6 +65,7 @@ export function parseAttDef(text: string, el: XMLElement): AttDef {
   }
   if (def.desc === "") delete def.desc;
   if (children.length) def.children = children;
+  def.range = { start: el.position.startOffset, end: el.position.endOffset + 1 };
   return def;
 }
 

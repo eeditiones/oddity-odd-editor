@@ -71,7 +71,12 @@ export function parseOdd(text: string): OddModel {
     if (localName(child.name) === "elementSpec") {
       elementSpecs.push(parseElementSpec(text, child));
     } else if (localName(child.name) === "classSpec") {
-      classSpecs.push({ ident: attr(child, "ident") ?? "", mode: attr(child, "mode"), attributes: parseAttList(text, child) });
+      classSpecs.push({
+        ident: attr(child, "ident") ?? "",
+        mode: attr(child, "mode"),
+        attributes: parseAttList(text, child),
+        range: { start: child.position.startOffset, end: child.position.endOffset + 1 },
+      });
     }
   }
 

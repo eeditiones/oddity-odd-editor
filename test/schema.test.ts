@@ -10,6 +10,9 @@ const SERAFIN = fixture('serafin.odd');
 const PSALMY = fixture('tei_psalmy.odd');
 const TP = fixture('teipublisher.odd');
 
+/** Parsed attDefs without their source ranges, for comparing. */
+const noRanges = (defs?: { range?: unknown }[]) => defs?.map(({ range, ...d }) => (void range, d));
+
 const changedLines = (a: string, b: string) => {
   const x = a.split('\n'), y = b.split('\n');
   let i = 0;
@@ -106,7 +109,7 @@ test('a new attList goes after desc, before the rules', () => {
         </elementSpec>
     </schemaSpec>
 </body></text></TEI>`);
-  assert.deepEqual(parseOdd(out).elementSpecs[0].attributes, spec.attributes);
+  assert.deepEqual(noRanges(parseOdd(out).elementSpecs[0].attributes), spec.attributes);
 });
 
 test('children the form does not edit survive a change', () => {
@@ -160,7 +163,7 @@ test('addSchemaSpec adds a spec without rules', () => {
   assert.ok('text' in res);
   const spec = parseOdd(res.text).elementSpecs.find(s => s.ident === 'quote')!;
   assert.deepEqual(spec.models, []);
-  assert.deepEqual(spec.attributes, [{ ident: 'type', mode: 'delete' }]);
+  assert.deepEqual(noRanges(spec.attributes), [{ ident: 'type', mode: 'delete' }]);
 });
 
 test('addNewElement writes namespace, classes and content', () => {

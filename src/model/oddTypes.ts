@@ -106,6 +106,8 @@ export interface AttDef {
   attrs?: [string, string][];
   /** `<datatype>`, `<defaultVal>`, `<remarks>` and the like, kept as written. */
   children?: RawChild[];
+  /** Source offset range of the `<attDef>`, when it was read from the ODD. */
+  range?: { start: number; end: number };
 }
 
 /** A `<valList>`: the values an attribute takes. */
@@ -152,6 +154,8 @@ export interface ClassSpec {
   ident: string;
   mode?: string;
   attributes?: AttDef[];
+  /** Source offset range of the whole `<classSpec>`. */
+  range?: { start: number; end: number };
 }
 
 export interface OddModel {

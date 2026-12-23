@@ -31,6 +31,8 @@ export class SchemaPanel extends LitElement {
     parentSpec: { attribute: false },
     parentName: { attribute: false },
     onReveal: { attribute: false },
+    onRevealAttribute: { attribute: false },
+    classDeletionSource: { attribute: false },
     onModule: { attribute: false },
     onDelete: { attribute: false },
     modules: { attribute: false },
@@ -43,6 +45,10 @@ export class SchemaPanel extends LitElement {
   declare parentName?: string;
   /** Show the nth of the parts kept as written in the XML source; none when the host can't. */
   declare onReveal?: (n?: number | string) => void;
+  /** Show the nth attDef of the elementSpec in the source. */
+  declare onRevealAttribute?: (n: number) => void;
+  /** Where this ODD deletes `att` from the class `cls`: an action showing it in the source, or none when a parent ODD does. */
+  declare classDeletionSource?: (cls: string, att: string) => (() => void) | undefined;
   /** Show a TEI module, from the pill naming the element's. */
   declare onModule?: (module: string) => void;
   /** Remove the whole elementSpec; none while the element has none yet. */
@@ -201,7 +207,8 @@ export class SchemaPanel extends LitElement {
     }
     const deletedIn = !r.def && !r.parent ? r.tei?.deletedIn : undefined;
     if (deletedIn) {
-      const why = `Deleted from the class ${deletedIn} by a classSpec, so for all its members. Change it in the XML source.`;
+      const why = `Deleted from the class ${deletedIn} by a classSpec, so for all its members. To bring it back for this element only, add an attribute named ${r.ident}.`;
+      const reveal = this.classDeletionSource?.(deletedIn, r.ident);
       return html`
         <div class="att deleted unavailable" data-tip-place="left top" data-tip-title=${desc ? why : nothing} data-tip=${desc || why}>
           <div class="att-head">
@@ -210,6 +217,10 @@ export class SchemaPanel extends LitElement {
             <span class="att-from">${r.tei!.from}</span>
             <span class="att-state deleted">deleted in ${deletedIn}</span>
             <span class="att-values">${this.valuesSummary(r)}</span>
+            ${reveal
+              ? html`<button class="icon reveal-class" aria-label="Show in source" data-tip-title="Show in source" data-tip="Show the classSpec deletion in the XML source"
+                  @click=${reveal}>${SOURCE}</button>`
+              : nothing}
           </div>
         </div>`;
     }
@@ -223,6 +234,10 @@ export class SchemaPanel extends LitElement {
             <span class="att-from">${r.tei?.from ?? (r.tei ? "own" : "")}</span>
             <span class="att-state ${state}">${state === "inherited" ? `from ${this.parentName ?? "parent"}` : state === "unchanged" ? "" : state}</span>
             <span class="att-values">${this.valuesSummary(r)}</span>
+            ${this.onRevealAttribute && r.def?.range
+              ? html`<button class="icon" aria-label="Show in source" data-tip-title="Show in source" data-tip="Show this attDef in the XML source"
+                  @click=${() => this.onRevealAttribute?.(spec.attributes!.indexOf(r.def!))}>${SOURCE}</button>`
+              : nothing}
           </div>
           <select aria-label="usage" ?disabled=${state === "deleted"} @change=${(e: Event) => {
             const def = this.ensureDef(spec, r);
@@ -269,6 +284,7 @@ export class SchemaPanel extends LitElement {
                     const def = this.ensureDef(spec, r);
                     const was = def.ident;
                     def.ident = (e.target as HTMLInputElement).value.trim();
+                    this.takeTeiDefinition(spec, def);
                     this.open.delete(was || r.ident);
                     this.open.add(def.ident);
                     this.changed();
@@ -364,11 +380,28 @@ export class SchemaPanel extends LitElement {
       return r.def;
     }
     const def: AttDef = r.parent
-      ? { ...structuredClone(r.parent), mode: r.tei ? "change" : r.parent.mode }
+      ? { ...structuredClone(r.parent), mode: r.tei ? "change" : r.parent.mode, range: undefined }
       : { ident: r.ident, mode: r.tei ? "change" : "add" };
     (spec.attributes ??= []).push(def);
     r.def = def;
     return def;
+  }
+
+  /**
+   * A new attribute named like one a classSpec deletes brings it back for this
+   * element: it starts from TEI's definition, which the class no longer gives.
+   */
+  private takeTeiDefinition(spec: ElementSpec, def: AttDef) {
+    const tei = this.rows(spec).find((r) => r.ident === def.ident && r.def === def)?.tei;
+    if (!tei?.deletedIn || def.children?.length || def.valList) return;
+    if (tei.type) {
+      const list = tei.type.endsWith("+");
+      const name = tei.type.replace(/\+$/, "");
+      const ref = name.startsWith("teidata.") ? `key="${name}"` : `name="${name}"`;
+      def.children = [{ name: "datatype", xml: `<datatype${list ? ' maxOccurs="unbounded"' : ""}><dataRef ${ref}/></datatype>` }];
+    }
+    if (tei.values) def.valList = { type: tei.values.type, items: tei.values.items.map(([ident, desc]) => (desc ? { ident, desc } : { ident })) };
+    if (tei.usage && tei.usage !== "opt" && !def.usage) def.usage = tei.usage;
   }
 
   private deleteAttribute(spec: ElementSpec, r: Row) {

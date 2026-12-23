@@ -484,6 +484,8 @@ export class OddEditor extends LitElement {
         .spec=${spec}
         .onModule=${(key: string) => this.selectModule(key)}
         .onReveal=${this.host?.revealSource && !this.previewSpec ? (n?: number | string) => this.revealKept(spec!.ident, n) : undefined}
+        .onRevealAttribute=${this.host?.revealSource && !this.previewSpec ? (n: number) => this.revealAttribute(spec!.ident, n) : undefined}
+        .classDeletionSource=${this.host?.revealSource ? (cls: string, att: string) => this.classDeletionSource(cls, att) : undefined}
         .onDelete=${spec && !this.previewSpec ? () => this.deleteSpec() : undefined}
         .index=${this.index}
         .modules=${new Set(this.effectiveModules(model).refs.map((m) => m.key).filter((k): k is string => !!k))}
@@ -577,6 +579,37 @@ export class OddEditor extends LitElement {
     const close = this.host.read().indexOf(">", spec.range.start);
     const end = close < 0 || close > spec.range.end ? spec.range.end : close + 1;
     this.host.revealSource?.({ start: spec.range.start, end });
+  }
+
+  /**
+   * Where this ODD's classSpecs delete `att` from `cls`, or all of `cls`: the
+   * attDef or the classSpec. Undefined when the deletion comes from a parent ODD.
+   */
+  private classDeletionRange(cls: string, att: string): { start: number; end: number } | undefined {
+    for (const spec of [...(this.model?.classSpecs ?? [])].reverse()) {
+      if (spec.ident !== cls) continue;
+      if (spec.mode === "delete") return spec.range;
+      const def = spec.attributes?.find((d) => d.ident === att);
+      if (def) return def.mode === "delete" ? def.range : undefined;
+    }
+    return undefined;
+  }
+
+  /** An action showing the deletion in the source; it reads the offsets again after writing a pending edit. */
+  private classDeletionSource(cls: string, att: string): (() => void) | undefined {
+    if (!this.classDeletionRange(cls, att)) return undefined;
+    return () => {
+      this.flush();
+      const range = this.classDeletionRange(cls, att);
+      if (range) this.host?.revealSource?.(range);
+    };
+  }
+
+  /** Show the nth attDef of an elementSpec in the source, after writing a pending edit. */
+  private revealAttribute(ident: string, n: number) {
+    this.flush();
+    const range = this.model?.elementSpecs.find((s) => s.ident === ident)?.attributes?.[n]?.range;
+    if (range) this.host?.revealSource?.(range);
   }
 
   private parentSpecOf(ident: string): ElementSpec | undefined {
