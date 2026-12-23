@@ -2,6 +2,8 @@
 // classes and attributes, from dist/tei-index.json (built by scripts/tei-index.mjs
 // from one TEI release's p5subset.xml). Loaded only when the schema view opens.
 
+import type { ClassSpec } from "../model/oddTypes.ts";
+
 export interface TeiValues {
   type: string;
   /** [ident, description?] */
@@ -52,6 +54,35 @@ export interface ElementAttribute extends TeiAttribute {
    * module. TEI then leaves the class, and so the attribute, out of the schema.
    */
   missingModule?: string;
+  /** Set when the ODD deletes it from a class, or that whole class: the class. */
+  deletedIn?: string;
+}
+
+/** What an ODD deletes from the attribute classes: some attributes, or all of the class. */
+export type ClassDeletions = Map<string, Set<string> | "all">;
+
+/**
+ * The deletions in the classSpecs of an ODD and those it builds on, given from the
+ * ODD itself upwards. An ODD that declares an attribute or class again brings it back.
+ */
+export function classDeletions(chain: ClassSpec[][]): ClassDeletions {
+  const result: ClassDeletions = new Map();
+  for (const specs of [...chain].reverse()) {
+    for (const spec of specs) {
+      if (spec.mode === "delete") {
+        result.set(spec.ident, "all");
+        continue;
+      }
+      const had = result.get(spec.ident);
+      const atts = new Set(had === "all" ? [] : had);
+      for (const att of spec.attributes ?? []) {
+        if (att.mode === "delete") atts.add(att.ident);
+        else atts.delete(att.ident);
+      }
+      result.set(spec.ident, atts);
+    }
+  }
+  return result;
 }
 
 let loading: Promise<TeiIndex> | undefined;
@@ -88,9 +119,10 @@ export function moduleOf(index: TeiIndex, element: string): string | undefined {
 /**
  * The attributes TEI gives an element: its own first, then those of its attribute
  * classes, depth first, as Roma lists them. An attribute the element deletes is
- * left out; one it changes is merged into the inherited one.
+ * left out; one it changes is merged into the inherited one. Those the ODD deletes
+ * from a class are listed with `deletedIn`.
  */
-export function attributesOf(index: TeiIndex, element: string, classes?: string[], modules?: Set<string>): ElementAttribute[] {
+export function attributesOf(index: TeiIndex, element: string, classes?: string[], modules?: Set<string>, deletions?: ClassDeletions): ElementAttribute[] {
   // `classes` are the ODD's when it changes them; an element the ODD adds has only those
   const tei = index.elements[element];
   const spec = classes ? { ...(tei ?? { module: "" }), classes } : tei;
@@ -104,25 +136,30 @@ export function attributesOf(index: TeiIndex, element: string, classes?: string[
     else result.set(att.ident, { ...att });
   }
   const seen = new Set<string>();
-  // `missing`: the module left out that cuts this class off, if one is
-  const inherit = (cls: string, only?: string, missing?: string) => {
+  // `missing`: the module left out that cuts this class off, if one is;
+  // `gone`: the deleted class that does
+  const inherit = (cls: string, only?: string, missing?: string, gone?: string) => {
     const c = index.classes[cls];
     if (!c) return;
     missing ??= modules && c.module && !modules.has(c.module) ? c.module : undefined;
+    const deletion = deletions?.get(cls);
+    if (deletion === "all") gone ??= cls;
     for (const att of c.atts ?? []) {
       if (only && att.ident !== only) continue;
       if (att.mode === "delete" || deleted.has(att.ident)) continue;
       const had = result.get(att.ident);
       // the same attribute by a path that keeps it wins
-      if (had && (missing || !had.missingModule)) continue;
       const change = changes.get(att.ident);
-      result.set(att.ident, { ...att, ...dropUndefined(change ?? {}), mode: undefined, from: cls, ...(missing ? { missingModule: missing } : {}) });
+      // an attribute the element redefines is its own, whatever happens to the class
+      const deletedIn = change ? undefined : gone ?? (deletion instanceof Set && deletion.has(att.ident) ? cls : undefined);
+      if (had && (missing || deletedIn || !(had.missingModule || had.deletedIn))) continue;
+      result.set(att.ident, { ...att, ...dropUndefined(change ?? {}), mode: undefined, from: cls, ...(missing ? { missingModule: missing } : {}), ...(deletedIn ? { deletedIn } : {}) });
     }
     if (only) return;
     for (const sup of c.classes ?? []) {
       if (seen.has(sup)) continue;
       seen.add(sup);
-      inherit(sup, undefined, missing);
+      inherit(sup, undefined, missing, gone);
     }
   };
   for (const [cls, key] of spec.attRefs ?? []) inherit(cls, key);

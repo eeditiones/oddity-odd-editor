@@ -147,9 +147,18 @@ export interface OddMeta {
   cssFile?: string;
 }
 
+/** What an ODD does to a class. The editor shows its effect but doesn't edit it. */
+export interface ClassSpec {
+  ident: string;
+  mode?: string;
+  attributes?: AttDef[];
+}
+
 export interface OddModel {
   meta: OddMeta;
   elementSpecs: ElementSpec[];
+  /** The `<classSpec>`s directly in `<schemaSpec>`, in document order. */
+  classSpecs: ClassSpec[];
   /** The `<moduleRef>`s directly in `<schemaSpec>`, in document order. */
   modules: ModuleRef[];
   /** Range of the `<schemaSpec>` start tag (for editing meta attributes). */

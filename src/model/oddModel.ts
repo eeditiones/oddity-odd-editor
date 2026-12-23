@@ -12,6 +12,7 @@ import {
 } from "./xmlUtils.ts";
 import {
   type OddModel,
+  type ClassSpec,
   type ElementSpec,
   type ModelNode,
   type ModelType,
@@ -51,6 +52,7 @@ export function parseOdd(text: string): OddModel {
     return {
       meta,
       elementSpecs: [],
+      classSpecs: [],
       modules: [],
       elementSpecIndent: "                ",
       indentUnit: "    ",
@@ -64,9 +66,12 @@ export function parseOdd(text: string): OddModel {
   meta.start = attr(schemaSpec, "start");
 
   const elementSpecs: ElementSpec[] = [];
+  const classSpecs: ClassSpec[] = [];
   for (const child of schemaSpec.subElements) {
     if (localName(child.name) === "elementSpec") {
       elementSpecs.push(parseElementSpec(text, child));
+    } else if (localName(child.name) === "classSpec") {
+      classSpecs.push({ ident: attr(child, "ident") ?? "", mode: attr(child, "mode"), attributes: parseAttList(text, child) });
     }
   }
 
@@ -86,6 +91,7 @@ export function parseOdd(text: string): OddModel {
   return {
     meta,
     elementSpecs,
+    classSpecs,
     modules: parseModuleRefs(schemaSpec),
     metaRange: { start: sp.startOffset, end: startTagEnd + 1 },
     schemaSpecBodyEnd: closeStart >= 0 ? closeStart : sp.endOffset,

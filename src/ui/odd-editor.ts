@@ -1,10 +1,10 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import type { OddModel, ElementSpec, ModelNode, ModuleRef } from "../model/oddTypes.ts";
+import type { ClassSpec, OddModel, ElementSpec, ModelNode, ModuleRef } from "../model/oddTypes.ts";
 import { parseOdd } from "../model/oddModel.ts";
 import { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, type EditResult } from "../model/edit.ts";
 import { setModuleRef, chosen, type ModuleChoice } from "../model/schemaEdit.ts";
-import { elementsOf, loadTeiIndex, type TeiIndex } from "../schema/teiIndex.ts";
+import { classDeletions, elementsOf, loadTeiIndex, type TeiIndex } from "../schema/teiIndex.ts";
 import { normalizeXPathFields } from "../model/xpathUtils.ts";
 import { hasElementSpecClip, onClipChange, pasteElementSpec } from "./clipboard.ts";
 import { ModelOpenState, modelPathKey } from "./model-open-state.ts";
@@ -481,6 +481,7 @@ export class OddEditor extends LitElement {
         .onDelete=${spec && !this.previewSpec ? () => this.deleteSpec() : undefined}
         .index=${this.index}
         .modules=${new Set(this.effectiveModules(model).refs.map((m) => m.key).filter((k): k is string => !!k))}
+        .deletions=${classDeletions(this.classSpecChain(model))}
         .parentSpec=${spec ? this.parentSpecOf(spec.ident) : undefined}
         .parentName=${model.meta.source}
       ></oddity-schema-panel>`;
@@ -510,6 +511,18 @@ export class OddEditor extends LitElement {
       text = source ? this.host?.parent(source) : undefined;
     }
     return { refs: Object.keys(this.index?.modules ?? {}).map((key) => ({ key })), from: "" };
+  }
+
+  /** The classSpecs of the ODD, then of those it builds on, nearest first. */
+  private classSpecChain(model: OddModel): ClassSpec[][] {
+    const chain = [model.classSpecs];
+    let text = this.parentText;
+    for (let depth = 0; text && depth < 5; depth++) {
+      const parent = this.parsed(text);
+      chain.push(parent.classSpecs);
+      text = parent.meta.source ? this.host?.parent(parent.meta.source) : undefined;
+    }
+    return chain;
   }
 
   /**

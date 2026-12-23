@@ -221,3 +221,25 @@ test('attributes of a class whose module is not used are marked', async () => {
   assert.equal(some.find((a) => a.ident === 'ana')?.missingModule, 'analysis');
   assert.equal(some.find((a) => a.ident === 'rend')?.missingModule, undefined);
 });
+
+test('attributes the ODD deletes from a class are marked', async () => {
+  const { attributesOf, classDeletions } = await import('../src/schema/teiIndex.ts');
+  const index = JSON.parse(readFileSync(new URL('../dist/tei-index.json', import.meta.url), 'utf8'));
+  const odd = (specs: string) => parseOdd(`<TEI><text><body><schemaSpec ident="x">${specs}</schemaSpec></body></text></TEI>`).classSpecs;
+  const change = (cls: string, atts: string) => `<classSpec ident="${cls}" type="atts" mode="change"><attList>${atts}</attList></classSpec>`;
+  const own = odd(change('att.typed', '<attDef ident="type" mode="delete"/><attDef ident="subtype" mode="delete"/>')
+    + '<classSpec ident="att.global.analytic" type="atts" mode="delete"/>');
+  const at = (chain: typeof own[], element: string, ident: string) =>
+    attributesOf(index, element, undefined, undefined, classDeletions(chain)).find((a) => a.ident === ident);
+
+  assert.equal(at([own], 'abbr', 'subtype')?.deletedIn, 'att.typed');
+  assert.equal(at([own], 'abbr', 'ana')?.deletedIn, 'att.global.analytic');
+  assert.equal(at([own], 'abbr', 'rend')?.deletedIn, undefined);
+  // TEI gives abbr a @type of its own, so deleting the class's leaves it
+  assert.equal(at([own], 'abbr', 'type')?.deletedIn, undefined);
+  assert.equal(at([own], 'div', 'type')?.deletedIn, 'att.typed');
+  // inherited from a parent ODD, unless the ODD declares the attribute again
+  assert.equal(at([[], own], 'abbr', 'subtype')?.deletedIn, 'att.typed');
+  const back = odd(change('att.typed', '<attDef ident="subtype" mode="add"/>'));
+  assert.equal(at([back, own], 'abbr', 'subtype')?.deletedIn, undefined);
+});

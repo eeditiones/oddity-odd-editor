@@ -2,7 +2,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { USAGES, VALLIST_TYPES, type AttDef, type ClassesEdit, type ElementSpec, type ValList } from "../model/oddTypes.ts";
 import { validateXmlFragment } from "../model/templateValidation.ts";
-import { attributesOf, type ElementAttribute, type TeiIndex } from "../schema/teiIndex.ts";
+import { attributesOf, type ClassDeletions, type ElementAttribute, type TeiIndex } from "../schema/teiIndex.ts";
 import { ADD, EDIT, RESTORE, SOURCE, TRASH } from "./icons.ts";
 import "./codemirror.ts";
 import { descText } from "./dom.ts";
@@ -34,6 +34,7 @@ export class SchemaPanel extends LitElement {
     onModule: { attribute: false },
     onDelete: { attribute: false },
     modules: { attribute: false },
+    deletions: { attribute: false },
   };
   declare spec: ElementSpec;
   declare index?: TeiIndex;
@@ -48,6 +49,8 @@ export class SchemaPanel extends LitElement {
   declare onDelete?: () => void;
   /** The TEI modules the ODD's schema uses: attribute classes of others don't apply. */
   declare modules?: Set<string>;
+  /** What the ODD, or one it builds on, deletes from attribute classes. */
+  declare deletions?: ClassDeletions;
 
   /** Rows shown open, by ident. */
   private open = new Set<string>();
@@ -116,7 +119,7 @@ export class SchemaPanel extends LitElement {
   private rows(spec: ElementSpec): Row[] {
     const defs = spec.attributes ?? [];
     const parentDefs = this.parentSpec?.attributes ?? [];
-    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, this.classes(spec).own ? this.classes(spec).chips.filter((c) => c.state !== "deleted" && c.key.startsWith("att.")).map((c) => c.key) : undefined, this.modules) : []).map((tei) => ({ ident: tei.ident, tei }));
+    const rows: Row[] = (this.index ? attributesOf(this.index, spec.ident, this.classes(spec).own ? this.classes(spec).chips.filter((c) => c.state !== "deleted" && c.key.startsWith("att.")).map((c) => c.key) : undefined, this.modules, this.deletions) : []).map((tei) => ({ ident: tei.ident, tei }));
     const byIdent = new Map(rows.map((r) => [r.ident, r]));
     const row = (ident: string) => {
       let r = byIdent.get(ident);
@@ -133,8 +136,8 @@ export class SchemaPanel extends LitElement {
       const r = row(def.ident);
       if (!r.def) r.parent = def;
     }
-    // what the ODDs change first, then TEI's order; what a missing module takes away last
-    const touched = (r: Row) => (r.def || r.parent ? 0 : r.tei?.missingModule ? 2 : 1);
+    // what the ODDs change first, then TEI's order; what a class deletion or a missing module takes away last
+    const touched = (r: Row) => (r.def || r.parent ? 0 : r.tei?.missingModule ? 3 : r.tei?.deletedIn ? 2 : 1);
     return rows.map((r, i) => ({ r, i })).sort((a, b) => touched(a.r) - touched(b.r) || a.i - b.i).map(({ r }) => r);
   }
 
@@ -149,11 +152,15 @@ export class SchemaPanel extends LitElement {
   private attributeTable(spec: ElementSpec): TemplateResult {
     const rows = this.rows(spec);
     const changed = rows.filter((r) => r.def).length;
-    const missing = rows.filter((r) => r.tei?.missingModule && !r.def && !r.parent).length;
+    const inherited = rows.filter((r) => !r.def && !r.parent);
+    const missing = inherited.filter((r) => r.tei?.missingModule).length;
+    const deleted = inherited.filter((r) => r.tei?.deletedIn && !r.tei.missingModule).length;
     return html`
       <div class="section-head schema-atts-head">
         <strong>Attributes</strong>
-        <span class="att-count">${rows.length - missing}${changed ? html`, ${changed} customized` : nothing}${missing
+        <span class="att-count">${rows.length - missing - deleted}${changed ? html`, ${changed} customized` : nothing}${deleted
+          ? html`, ${deleted} deleted from their classes`
+          : nothing}${missing
           ? html`, ${missing} more if their modules were used`
           : nothing}</span>
         <button class="icon" aria-label="Add attribute" data-tip-title="Add attribute" data-tip="Add an attribute" @click=${() => this.addAttribute(spec)}>${ADD}</button>
@@ -189,6 +196,20 @@ export class SchemaPanel extends LitElement {
             <span class="att-values">${this.valuesSummary(r)}</span>
             <button class="module-pill" ?disabled=${!this.onModule} @click=${() => this.onModule?.(missing)}>${missing}</button>
             <span class="att-missing">not used</span>
+          </div>
+        </div>`;
+    }
+    const deletedIn = !r.def && !r.parent ? r.tei?.deletedIn : undefined;
+    if (deletedIn) {
+      const why = `Deleted from the class ${deletedIn} by a classSpec, so for all its members. Change it in the XML source.`;
+      return html`
+        <div class="att deleted unavailable" data-tip-place="left top" data-tip-title=${desc ? why : nothing} data-tip=${desc || why}>
+          <div class="att-head">
+            <span class="twisty"></span>
+            <span class="att-name">@${r.ident}</span>
+            <span class="att-from">${r.tei!.from}</span>
+            <span class="att-state deleted">deleted in ${deletedIn}</span>
+            <span class="att-values">${this.valuesSummary(r)}</span>
           </div>
         </div>`;
     }
