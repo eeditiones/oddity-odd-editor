@@ -141,6 +141,8 @@ function parseElementSpec(text: string, el: XMLElement): ElementSpec {
     desc: directDesc(text, el),
     models,
   };
+  const ns = attr(el, "ns");
+  if (ns !== undefined) spec.ns = ns;
   if (el.position) {
     spec.range = { start: el.position.startOffset, end: el.position.endOffset + 1 };
   }

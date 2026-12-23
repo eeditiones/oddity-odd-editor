@@ -48,6 +48,8 @@ export interface ModelNode {
 export interface ElementSpec {
   ident: string;
   mode?: string;
+  /** Namespace of an element the ODD adds; none means TEI's. */
+  ns?: string;
   /** Inner XML of the element-level `<desc>`, verbatim. */
   desc?: string;
   models: ModelNode[];

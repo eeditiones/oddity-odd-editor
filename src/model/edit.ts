@@ -77,7 +77,7 @@ export function addSchemaSpec(text: string, ident: string, mode: 'change' | 'add
   return { text: insertBeforeSchemaSpecEnd(text, model, block), ident: id };
 }
 
-/** What the "new element" dialog asks for. */
+/** A new element: what its elementSpec starts with. */
 export interface NewElement {
   ident: string;
   /** Namespace URI; none puts the element in the TEI namespace. */

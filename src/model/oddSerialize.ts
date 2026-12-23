@@ -23,7 +23,7 @@ export function serializeElementSpec(
   unit: string,
   spec: ElementSpec
 ): string {
-  const mode = serAttr("mode", spec.mode);
+  const mode = serAttr("mode", spec.mode) + serAttr("ns", spec.ns);
   const inner = indent + unit;
   const desc = spec.desc ? `${inner}<desc>${indentText(spec.desc, inner + unit)}</desc>\n` : "";
   const classes = spec.classesEdit ? serializeClasses(inner, unit, spec.classesEdit) : "";

@@ -246,3 +246,21 @@ test('attributes the ODD deletes from a class are marked', async () => {
   const back = odd(change('att.typed', '<attDef ident="subtype" mode="add"/>'));
   assert.equal(at([back, own], 'abbr', 'subtype')?.deletedIn, undefined);
 });
+
+test('the namespace of an added element is edited in place', () => {
+  const text = `<TEI><text><body>
+    <schemaSpec ident="x">
+        <elementSpec ident="foo" mode="add" ns='http://example.org/a'>
+            <content><empty/></content>
+        </elementSpec>
+    </schemaSpec>
+</body></text></TEI>`;
+  const spec = parseOdd(text).elementSpecs[0];
+  assert.equal(spec.ns, 'http://example.org/a');
+  // unchanged: written as it was
+  assert.equal(updateSpec(text, 0, spec), text);
+  spec.ns = 'http://example.org/b';
+  assert.match(updateSpec(text, 0, spec), /<elementSpec ident="foo" mode="add" ns="http:\/\/example.org\/b">/);
+  spec.ns = undefined;
+  assert.match(updateSpec(text, 0, spec), /<elementSpec ident="foo" mode="add">/);
+});

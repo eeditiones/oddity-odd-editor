@@ -7,7 +7,7 @@ import {
   serializeModel,
   serializeModels,
 } from "./oddSerialize.ts";
-import { escapeXmlAttr, indentText, innerXml, localName, trimText } from "./xmlUtils.ts";
+import { attr, escapeXmlAttr, indentText, innerXml, localName, trimText } from "./xmlUtils.ts";
 import { attDefsOf, attListOf, parseAttDef, serializeAttDef, serializeAttList, serializeClasses, serializeContent } from "./schemaParts.ts";
 
 /**
@@ -44,6 +44,10 @@ export function spliceElementSpec(
   const attributes = [
     attributeEdit(raw, root, "ident", spec.ident, true),
     attributeEdit(raw, root, "mode", spec.mode),
+    // only when changed, so an ns written in another style stays as it is
+    (attr(root, "ns") || undefined) === (spec.ns || undefined)
+      ? undefined
+      : attributeEdit(raw, root, "ns", spec.ns),
   ].filter((e): e is Edit => e !== undefined);
 
   if (root.syntax.isSelfClosing) {

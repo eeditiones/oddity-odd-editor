@@ -15,8 +15,6 @@ import { installTooltips } from "./tooltip.ts";
 import "./elementspec-panel.ts";
 import "./module-panel.ts";
 import "./schema-panel.ts";
-import "./new-element-dialog.ts";
-import type { NewElement } from "../model/edit.ts";
 
 /** Reads and writes the ODD text shown in the editor. */
 export interface OddHost {
@@ -73,8 +71,6 @@ export class OddEditor extends LitElement {
   host?: OddHost;
   private newIdent = "";
   /** The name of a new element while the dialog asking about it is open. */
-  private newElement?: string;
-  private newElementError = "";
   private addError = "";
   private filter = "";
   /** In the processing view, also list the elementSpecs that have no processing rules. */
@@ -300,45 +296,13 @@ export class OddEditor extends LitElement {
         this.newIdent = "";
         return;
       }
-      if (this.index) {
-        // a new element: ask for its namespace, classes and content first
-        this.newElement = ident;
-        this.newElementError = "";
-        this.requestUpdate();
-        return;
-      }
-      this.apply(addSchemaSpec(this.host!.read(), ident, "add"));
+      // a new element: phrase-level content and att.global to start with, edited in its panel
+      this.apply(addNewElement(this.host!.read(), { ident, classes: ["att.global"], content: '<macroRef key="macro.phraseSeq"/>' }));
       if (!this.addError) this.newIdent = "";
       return;
     }
     this.apply(addSpec(this.host!.read(), this.newIdent, this.parentText));
     if (!this.addError) this.newIdent = "";
-  }
-
-  private createElement(el: NewElement) {
-    this.flush();
-    this.apply(addNewElement(this.host!.read(), el));
-    if (this.addError) {
-      // shown in the dialog, which stays open
-      this.newElementError = this.addError;
-      this.addError = "";
-    } else {
-      this.newElement = undefined;
-      this.newIdent = "";
-    }
-    this.requestUpdate();
-  }
-
-  private newElementDialog(): TemplateResult | typeof nothing {
-    if (this.newElement === undefined || !this.index || !this.host) return nothing;
-    return html`<oddity-new-element
-      .index=${this.index}
-      .ident=${this.newElement}
-      .namespaces=${addedNamespaces(this.host.read())}
-      .error=${this.newElementError}
-      .onCreate=${(el: NewElement) => this.createElement(el)}
-      .onCancel=${() => { this.newElement = undefined; this.requestUpdate(); }}
-    ></oddity-new-element>`;
   }
 
   private pasteSpec() {
@@ -389,6 +353,9 @@ export class OddEditor extends LitElement {
           <button role="tab" aria-selected=${!schema} @click=${() => this.setView("processing")}>Processing</button>
           <button role="tab" aria-selected=${schema} @click=${() => this.setView("schema")}>Schema</button>
         </div>` : nothing}
+        ${schema ? this.moduleList(model) : nothing}
+        <div class="cap" data-tip="Only elementSpecs changed or added by this ODD are listed below"
+          data-tip-place="top">ELEMENTSPECS${this.hiddenNote(model, schema)}</div>
         <div class="odd-add">
           <input
             type="text"
@@ -410,8 +377,6 @@ export class OddEditor extends LitElement {
             : nothing}
         </div>
         ${this.addError ? html`<div class="odd-add-error">${this.addError}</div>` : nothing}
-        ${schema ? this.moduleList(model) : nothing}
-        <div class="cap">ELEMENTSPECS${this.hiddenNote(model, schema)}</div>
         <input
           class="odd-filter"
           type="search"
@@ -431,7 +396,6 @@ export class OddEditor extends LitElement {
           .onDelete=${() => this.deleteSpec()}
         ></oddity-elementspec>`}
       </div>
-      ${this.newElementDialog()}
     `;
   }
 
@@ -490,6 +454,7 @@ export class OddEditor extends LitElement {
         .index=${this.index}
         .modules=${new Set(this.effectiveModules(model).refs.map((m) => m.key).filter((k): k is string => !!k))}
         .deletions=${classDeletions(this.classSpecChain(model))}
+        .namespaces=${this.host ? addedNamespaces(this.host.read()) : []}
         .parentSpec=${spec ? this.parentSpecOf(spec.ident) : undefined}
         .parentName=${model.meta.source}
       ></oddity-schema-panel>`;
@@ -635,7 +600,8 @@ export class OddEditor extends LitElement {
     if (!count) return nothing;
     const toggle = () => { this.showAll = !this.showAll; this.requestUpdate(); };
     return html` <button class="cap-note cap-toggle" @click=${toggle}
-      data-tip=${this.showAll ? "Hide the elementSpecs without processing rules" : "List the elementSpecs without processing rules too"}
+      data-tip=${this.showAll ? "Hide elementSpecs without processing rules" : "Also list elementSpecs without processing rules"}
+      data-tip-place="right top"
       >${this.showAll ? "hide" : "show"} ${count} without rules</button>`;
   }
 

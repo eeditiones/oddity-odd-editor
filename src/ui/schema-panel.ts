@@ -16,6 +16,16 @@ interface Row {
   def?: AttDef;
 }
 
+/** Content models to start a new element from, one click each. */
+const CONTENT_PRESETS: { label: string; xml: string; tip: string }[] = [
+  { label: "Phrase-level", xml: '<macroRef key="macro.phraseSeq"/>',
+    tip: "Text with inline elements (hi, name, date, ref, note, pb…), no lists or other blocks. Like title or persName. TEI's most common content model." },
+  { label: "Paragraph", xml: '<macroRef key="macro.paraContent"/>',
+    tip: "Phrase-level content plus lists, quotations, labels and verse lines. Like p." },
+  { label: "Text only", xml: "<textNode/>", tip: "Plain text, no elements inside." },
+  { label: "Empty", xml: "<empty/>", tip: "No content at all; the element carries only attributes. Like pb or lb." },
+];
+
 type State = "unchanged" | "changed" | "deleted" | "added" | "inherited";
 
 /**
@@ -37,6 +47,7 @@ export class SchemaPanel extends LitElement {
     onDelete: { attribute: false },
     modules: { attribute: false },
     deletions: { attribute: false },
+    namespaces: { attribute: false },
   };
   declare spec: ElementSpec;
   declare index?: TeiIndex;
@@ -57,6 +68,8 @@ export class SchemaPanel extends LitElement {
   declare modules?: Set<string>;
   /** What the ODD, or one it builds on, deletes from attribute classes. */
   declare deletions?: ClassDeletions;
+  /** Namespaces the ODD's added elements already use, most used first: offered for a new one. */
+  declare namespaces?: string[];
 
   /** Rows shown open, by ident. */
   private open = new Set<string>();
@@ -104,9 +117,22 @@ export class SchemaPanel extends LitElement {
         : nothing}
       ${spec.mode === "delete"
         ? html`<div class="note">This elementSpec removes the element from the schema.</div>`
-        : html`${this.descField(spec)}${this.structure(spec)}${this.attributeTable(spec)}`}
+        : html`${this.nsField(spec)}${this.descField(spec)}${this.structure(spec)}${this.attributeTable(spec)}`}
       ${this.keptParts(spec)}
     `;
+  }
+
+  /** The namespace of an element TEI doesn't have; TEI's own elements stay in TEI's. */
+  private nsField(spec: ElementSpec): TemplateResult | typeof nothing {
+    if (!this.index || this.index.elements[spec.ident]) return nothing;
+    return html`
+      <div class="field spec-ns">
+        <span>Namespace</span>
+        <input type="text" class="mono" list="spec-ns-list" placeholder="TEI namespace" .value=${live(spec.ns ?? "")}
+          @change=${(e: Event) => { spec.ns = (e.target as HTMLInputElement).value.trim() || undefined; this.changed(); }} />
+        <datalist id="spec-ns-list">${(this.namespaces ?? []).map((n) => html`<option value=${n}></option>`)}</datalist>
+        ${spec.ns ? nothing : html`<div class="hint">If empty, the element will be in the TEI namespace; best practice is to use your own namespace.</div>`}
+      </div>`;
   }
 
   private descField(spec: ElementSpec): TemplateResult {
@@ -519,12 +545,22 @@ export class SchemaPanel extends LitElement {
               : nothing}</code>`)
           : html`<span class="hint">none</span>`}
       </div>`;
-    const all = [...Object.keys(this.index.models ?? {}), ...Object.keys(this.index.classes)].filter((k) => !live.includes(k)).sort();
-    const add = (e: Event) => {
-      const input = e.target as HTMLInputElement, key = input.value.trim();
-      if (!key || !all.includes(key)) return;
-      input.value = "";
-      this.setClasses(spec, [...live, key]);
+    // one field per kind, each offering only its own classes
+    const addField = (kind: "models" | "atts") => {
+      const descs: Record<string, { desc?: string }> = (kind === "models" ? this.index!.models : this.index!.classes) ?? {};
+      const all = Object.keys(descs).filter((k) => !live.includes(k)).sort();
+      const add = (e: Event) => {
+        const input = e.target as HTMLInputElement, key = input.value.trim();
+        if (!key || !all.includes(key)) return;
+        input.value = "";
+        this.setClasses(spec, [...live, key]);
+      };
+      const id = `struct-${kind}-list`;
+      return html`<div class="struct-add">
+        <input class="odd-filter mono" list=${id} placeholder=${kind === "models" ? "Add model class…" : "Add attribute class…"}
+          @change=${add} @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); add(e); } }} />
+        <datalist id=${id}>${all.map((k) => html`<option value=${k}>${descs[k]?.desc ?? ""}</option>`)}</datalist>
+      </div>`;
     };
     return html`
       <div class="section structure">
@@ -532,14 +568,9 @@ export class SchemaPanel extends LitElement {
         <div class="struct-grid">
           ${row("Model classes", chips.filter((c) => !c.key.startsWith("att.")))}
           <div class="struct-src">${source("classes", own, editClasses)}</div>
+          ${editClasses ? addField("models") : nothing}
           ${row("Attribute classes", chips.filter((c) => c.key.startsWith("att.")))}
-          ${editClasses
-            ? html`<div class="struct-add">
-                <input class="odd-filter mono" list="struct-class-list" placeholder="Add class…"
-                  @change=${add} @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); add(e); } }} />
-                <datalist id="struct-class-list">${all.map((k) => html`<option value=${k}>${this.index!.models?.[k]?.desc ?? this.index!.classes[k]?.desc ?? ""}</option>`)}</datalist>
-              </div>`
-            : nothing}
+          ${editClasses ? addField("atts") : nothing}
           <div class="struct-label">Content</div>
           ${editContent
             ? html`<div class="struct-content ${contentError ? "invalid" : ""}">
@@ -552,6 +583,10 @@ export class SchemaPanel extends LitElement {
                     this.changed();
                   }}></oddity-cm-field>
                 ${contentError ? html`<div class="field-error" role="alert">${contentError}</div>` : nothing}
+                ${!tei
+                  ? html`<div class="content-presets">${CONTENT_PRESETS.map((p) => html`<button class="btn small" data-tip-title=${p.xml} data-tip=${p.tip}
+                      @click=${() => { spec.contentEdit = p.xml; this.changed(); }}>${p.label}</button>`)}</div>`
+                  : nothing}
               </div>`
             : html`<pre class="xml-view">${content || "(none: the element is empty)"}</pre>`}
           <div class="struct-src">${source("content", ownContent !== undefined, editContent)}</div>
