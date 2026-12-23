@@ -77,6 +77,8 @@ export class OddEditor extends LitElement {
   private newElementError = "";
   private addError = "";
   private filter = "";
+  /** In the processing view, also list the elementSpecs that have no processing rules. */
+  private showAll = false;
   private parentText?: string;
   private saveTimer?: number;
   private unsubClip?: () => void;
@@ -173,7 +175,11 @@ export class OddEditor extends LitElement {
         this.previewSpec = undefined;
       }
     }
-    if (this.selected < 0 || this.selected >= specs.length) this.selected = specs.length ? 0 : -1;
+    if (this.selected < 0 || this.selected >= specs.length) {
+      // the processing view lists the specs with rules first: start on one of those
+      const first = this.view === "processing" ? specs.findIndex((s) => s.models.length) : -1;
+      this.selected = first >= 0 ? first : specs.length ? 0 : -1;
+    }
     this.requestUpdate();
     if (selectIdent) this.scrollSelectedIntoView();
   }
@@ -405,7 +411,7 @@ export class OddEditor extends LitElement {
         </div>
         ${this.addError ? html`<div class="odd-add-error">${this.addError}</div>` : nothing}
         ${schema ? this.moduleList(model) : nothing}
-        <div class="cap">ELEMENTSPECS</div>
+        <div class="cap">ELEMENTSPECS${this.hiddenNote(model, schema)}</div>
         <input
           class="odd-filter"
           type="search"
@@ -581,11 +587,31 @@ export class OddEditor extends LitElement {
     return this.parentModel.model.elementSpecs.find((s) => s.ident === ident);
   }
 
+  /**
+   * Whether the list leaves out the spec at `index`: in the processing view, one
+   * with no processing rules, unless it is the one selected.
+   */
+  private leftOut(spec: ElementSpec, index: number): boolean {
+    return this.view === "processing" && !this.showAll && !spec.models.length && index !== this.selected;
+  }
+
+  /** How many specs the processing view leaves out, with a switch to list them too. */
+  private hiddenNote(model: OddModel, schema: boolean) {
+    if (schema) return nothing;
+    const count = model.elementSpecs.filter((s) => !s.models.length).length;
+    if (!count) return nothing;
+    const toggle = () => { this.showAll = !this.showAll; this.requestUpdate(); };
+    return html` <button class="cap-note cap-toggle" @click=${toggle}
+      data-tip=${this.showAll ? "Hide the elementSpecs without processing rules" : "List the elementSpecs without processing rules too"}
+      >${this.showAll ? "hide" : "show"} ${count} without rules</button>`;
+  }
+
   /** Display order only: entries keep their index in the document. */
   private visibleSpecs(model: OddModel) {
     const f = this.filter.trim().toLowerCase();
     return model.elementSpecs
       .map((spec, index) => ({ spec, index }))
+      .filter(({ spec, index }) => !this.leftOut(spec, index))
       .filter(({ spec }) => !f || spec.ident.toLowerCase().includes(f))
       .sort((a, b) => (a.spec.ident || "").localeCompare(b.spec.ident || "", undefined, { sensitivity: "base" }));
   }

@@ -7,12 +7,14 @@ import { buildAst } from '@xml-tools/ast';
 import { parseOdd } from './oddModel.ts';
 import { serializeElementSpec } from './oddSerialize.ts';
 import { spliceElementSpec } from './oddSplice.ts';
-import type { AttDef, ElementSpec, OddModel } from './oddTypes.ts';
+import type { AttDef, ElementSpec, ModelNode, OddModel } from './oddTypes.ts';
 import { attr, escapeXmlAttr, forParser, localName, visit } from './xmlUtils.ts';
 
 const escapeXmlText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export type EditResult = { text: string; ident?: string } | { error: string };
+const DEFAULT_MODEL = (): ModelNode => ({ type: 'model', behaviour: 'inline', params: [], renditions: [], models: [] });
+
+export type EditResult ={ text: string; ident?: string } | { error: string };
 
 /** Rewrite the spec at `index` in place. Returns the text unchanged if nothing differs. */
 export function updateSpec(text: string, index: number, spec: ElementSpec): string {
@@ -42,13 +44,21 @@ export function deleteSpec(text: string, index: number): string {
 export function addSpec(text: string, ident: string, parentText?: string): EditResult {
   const model = parseOdd(text);
   if (model.empty || model.schemaSpecBodyEnd === undefined) return { error: 'No <schemaSpec> found in this ODD.' };
-  const id = ident.trim(), error = validateIdent(id, definedIdents(model));
+  const id = ident.trim();
+  // a spec with no processing rules yet (e.g. one for the schema only) gets its first model
+  const index = model.elementSpecs.findIndex(s => s.ident === id);
+  if (index >= 0 && !model.elementSpecs[index].models.length) {
+    const { range, ...spec } = model.elementSpecs[index];
+    void range;
+    return { text: updateSpec(text, index, { ...spec, models: [DEFAULT_MODEL()] }), ident: id };
+  }
+  const error = validateIdent(id, definedIdents(model));
   if (!id || error) return { error: error ?? 'Enter an element name.' };
   const raw = parentText ? extractElementSpecs(parentText).get(id) : undefined;
   const block = raw
     ? reindentRaw(forceModeChange(raw), lineIndent(parentText!, parentText!.indexOf(raw)), model.elementSpecIndent)
     : serializeElementSpec(model.elementSpecIndent, model.indentUnit,
-      { ident: id, mode: 'change', models: [{ type: 'model', behaviour: 'inline', params: [], renditions: [], models: [] }] });
+      { ident: id, mode: 'change', models: [DEFAULT_MODEL()] });
   return { text: insertBeforeSchemaSpecEnd(text, model, block), ident: id };
 }
 

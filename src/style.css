@@ -233,6 +233,8 @@
 :is(oddity-editor, #_) .xml-view { margin: 4px 0 8px; padding: 8px 10px; max-height: 300px; overflow: auto; font: 12px/1.45 var(--oddity-mono); background: var(--oddity-panel-2); border: 1px solid var(--oddity-line-2); border-radius: 6px; white-space: pre; }
 :is(oddity-editor, #_) .field > span .hint { font-weight: 400; text-transform: none; letter-spacing: 0; }
 :is(oddity-editor, #_) .cap-note { font-weight: 400; letter-spacing: 0; text-transform: none; }
+:is(oddity-editor, #_) .cap-toggle { float: right; margin: 0; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 400; color: var(--oddity-muted); cursor: pointer; width: auto; height: auto; }
+:is(oddity-editor, #_) .cap-toggle:hover { color: var(--oddity-accent); text-decoration: underline; }
 :is(oddity-editor, #_) .kept summary { display: flex; align-items: center; gap: 8px; list-style: none; } :is(oddity-editor, #_) .kept summary::before { content: "▸"; font-size: 9px; color: var(--oddity-faint); } :is(oddity-editor, #_) .kept details[open] > summary::before { content: "▾"; } :is(oddity-editor, #_) .kept summary::-webkit-details-marker { display: none; }
 
 /* ── new element dialog ── */

@@ -209,3 +209,18 @@ test('character references for markup characters in an attribute read as the cha
   const value = parseOdd(odd).elementSpecs[0].models[0].params[0].value;
   assert.equal(value, 'head((ref, <ref type="previous" n="&#x2197;"/>, &#34;))');
 });
+
+test('addSpec gives an elementSpec without processing rules its first model', () => {
+  const odd = ODD.replace('<!-- keep this comment -->', '<elementSpec ident="note" mode="change"><desc>schema only</desc></elementSpec>');
+  const result = addSpec(odd, 'note');
+  assert.ok('text' in result);
+  assert.equal(result.ident, 'note');
+  const specs = parseOdd(result.text).elementSpecs.filter(s => s.ident === 'note');
+  assert.equal(specs.length, 1);
+  assert.equal(specs[0].models.length, 1);
+  assert.match(result.text, /schema only/);
+});
+
+test('addSpec still refuses an elementSpec that has processing rules', () => {
+  assert.ok('error' in addSpec(ODD, 'p'));
+});
