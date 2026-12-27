@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addSpec, deleteSpec, inheritable, pasteSpec, updateSpec } from '../src/model/edit.ts';
+import { addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, withoutRules } from '../src/model/edit.ts';
 import { parseOdd } from '../src/model/oddModel.ts';
 
 const ODD = `<?xml version="1.0" encoding="UTF-8"?>
@@ -82,6 +82,25 @@ test('pasteSpec renames a copy whose ident is taken', () => {
 
 test('inheritable lists parent idents not yet overridden', () => {
   assert.deepEqual(inheritable(ODD, PARENT), ['hi']);
+});
+
+const SCHEMA_ONLY = ODD.replace('</schemaSpec>', `<elementSpec ident="hi" mode="change"><desc>Marked text</desc></elementSpec>
+        <elementSpec ident="ab" mode="delete"/>
+      </schemaSpec>`);
+
+test('withoutRules lists elements of the parent and the schema that have no rules here', () => {
+  assert.deepEqual(withoutRules(ODD, PARENT, ['sponsor', 'p']), ['hi', 'sponsor']);
+  assert.deepEqual(withoutRules(SCHEMA_ONLY, undefined, ['ab', 'sponsor']), ['hi', 'sponsor']);
+});
+
+test('addSpec gives a spec without rules those of the parent', () => {
+  const parent = PARENT.replace('<model behaviour="inline"/>', '<model predicate="@rend" behaviour="block"/><model behaviour="inline"/>');
+  const res = addSpec(SCHEMA_ONLY, 'hi', parent);
+  assert.ok('text' in res);
+  const specs = parseOdd(res.text).elementSpecs.filter(s => s.ident === 'hi');
+  assert.equal(specs.length, 1);
+  assert.equal(specs[0].desc, 'Marked text');
+  assert.deepEqual(specs[0].models.map(m => [m.predicate, m.behaviour]), [['@rend', 'block'], [undefined, 'inline']]);
 });
 
 // Specs that share lines with other markup, as in ODDs written without line breaks

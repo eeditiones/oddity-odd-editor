@@ -3,7 +3,7 @@ export * from "./oddTypes.ts";
 export { parseOdd } from "./oddModel.ts";
 export { serializeElementSpec } from "./oddSerialize.ts";
 export { spliceElementSpec } from "./oddSplice.ts";
-export { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, type EditResult, type NewElement } from "./edit.ts";
+export { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, withoutRules, type EditResult, type NewElement } from "./edit.ts";
 export { formatOdd } from "./oddFormat.ts";
 export { normalizeXPathFields } from "./xpathUtils.ts";
 export { validateElementSpecXml, validateTemplateXml, validateXmlFragment } from "./templateValidation.ts";

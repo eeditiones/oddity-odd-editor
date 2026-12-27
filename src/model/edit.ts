@@ -45,12 +45,14 @@ export function addSpec(text: string, ident: string, parentText?: string): EditR
   const model = parseOdd(text);
   if (model.empty || model.schemaSpecBodyEnd === undefined) return { error: 'No <schemaSpec> found in this ODD.' };
   const id = ident.trim();
-  // a spec with no processing rules yet (e.g. one for the schema only) gets its first model
+  // a spec with no processing rules yet (e.g. one for the schema only) gets those of the
+  // parent ODD, which its own rules would otherwise replace, or else a first model
   const index = model.elementSpecs.findIndex(s => s.ident === id);
   if (index >= 0 && !model.elementSpecs[index].models.length) {
     const { range, ...spec } = model.elementSpecs[index];
     void range;
-    return { text: updateSpec(text, index, { ...spec, models: [DEFAULT_MODEL()] }), ident: id };
+    const inherited = parentText ? parseOdd(parentText).elementSpecs.find(s => s.ident === id)?.models : undefined;
+    return { text: updateSpec(text, index, { ...spec, models: inherited?.length ? inherited : [DEFAULT_MODEL()] }), ident: id };
   }
   const error = validateIdent(id, definedIdents(model));
   if (!id || error) return { error: error ?? 'Enter an element name.' };
@@ -132,6 +134,22 @@ export function pasteSpec(text: string, spec: ElementSpec): EditResult {
 export function inheritable(text: string, parentText: string): string[] {
   const defined = definedIdents(parseOdd(text));
   return [...extractElementSpecs(parentText).keys()].filter(id => !defined.has(id)).sort();
+}
+
+/**
+ * Idents to suggest for new processing rules: the elements the parent ODD defines
+ * and those of the schema (`inSchema`), unless this ODD has rules for them already
+ * or deletes them. An elementSpec made for the schema only is among them.
+ */
+export function withoutRules(text: string, parentText?: string, inSchema: string[] = []): string[] {
+  const specs = parseOdd(text).elementSpecs;
+  const done = new Set(specs.filter(s => s.models.length || s.mode === 'delete').map(s => s.ident));
+  const idents = new Set([
+    ...(parentText ? extractElementSpecs(parentText).keys() : []),
+    ...specs.map(s => s.ident),
+    ...inSchema,
+  ]);
+  return [...idents].filter(id => id && !done.has(id)).sort();
 }
 
 export function validateIdent(value: string, defined: Set<string>): string | undefined {

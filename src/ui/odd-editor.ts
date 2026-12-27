@@ -2,7 +2,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { ClassSpec, OddModel, ElementSpec, ModelNode, ModuleRef } from "../model/oddTypes.ts";
 import { parseOdd } from "../model/oddModel.ts";
-import { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, inheritable, pasteSpec, updateSpec, type EditResult } from "../model/edit.ts";
+import { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, pasteSpec, updateSpec, withoutRules, type EditResult } from "../model/edit.ts";
 import { setModuleRef, chosen, type ModuleChoice } from "../model/schemaEdit.ts";
 import { classDeletions, elementsOf, loadTeiIndex, type TeiIndex } from "../schema/teiIndex.ts";
 import { normalizeXPathFields } from "../model/xpathUtils.ts";
@@ -151,7 +151,8 @@ export class OddEditor extends LitElement {
       this.modelOpenState.clear();
     }
     this.reload();
-    if (this.view === "schema") this.loadIndex();
+    // the processing view needs it too, to suggest the elements of the schema
+    this.loadIndex();
   }
 
   /** Re-read the ODD, e.g. after it changed outside the form. */
@@ -339,10 +340,10 @@ export class OddEditor extends LitElement {
     const schema = tei && this.view === "schema";
     const options = schema
       ? Object.keys(this.index?.elements ?? {}).filter((id) => !model.elementSpecs.some((s) => s.ident === id))
-      : this.parentText && this.host ? inheritable(this.host.read(), this.parentText) : [];
+      : this.host ? withoutRules(this.host.read(), this.parentText, tei ? this.schemaElements(model) : []) : [];
     const addTitle = schema
       ? "Pick a TEI element to customize, or type the name of a new one"
-      : options.length ? `Pick an element from ${model.meta.source} to override, or type a new one` : "Element name";
+      : options.length ? "Pick an element without processing rules in this ODD, or type a new one" : "Element name";
     return html`
       <aside class="odd-side">
         <div class="odd-meta">
@@ -484,6 +485,13 @@ export class OddEditor extends LitElement {
       text = source ? this.host?.parent(source) : undefined;
     }
     return { refs: Object.keys(this.index?.modules ?? {}).map((key) => ({ key })), from: "" };
+  }
+
+  /** The TEI elements in the ODD's schema; none until the index is loaded. */
+  private schemaElements(model: OddModel): string[] {
+    const index = this.index;
+    if (!index) return [];
+    return this.effectiveModules(model).refs.flatMap((ref) => ref.key ? chosen(ref, elementsOf(index, ref.key)) : []);
   }
 
   /** The classSpecs of the ODD, then of those it builds on, nearest first. */
