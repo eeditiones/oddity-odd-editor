@@ -286,3 +286,12 @@
 :is(oddity-editor, oddity-odd-editor, #_) .oddity-tip span { color: var(--oddity-muted); }
 @keyframes oddity-tip-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { :is(oddity-editor, oddity-odd-editor, #_) .oddity-tip { animation: none; } }
+
+/* Suggestions below an input field (src/ui/suggestions.ts), instead of the browser's list and its arrow */
+:is(oddity-editor, #_) .oddity-suggestions { position: fixed; inset: auto; margin: 0; width: max-content; height: auto; max-width: min(420px, calc(100vw - 8px)); padding: 4px; overflow-y: auto; border: 1px solid var(--oddity-line); border-radius: 8px; background: var(--oddity-panel); color: var(--oddity-fg); box-shadow: 0 8px 28px rgba(0,0,0,.18); font: 12.5px/1.4 var(--oddity-mono); text-align: left; }
+:is(oddity-editor, #_) .oddity-suggestions [role=option] { padding: 3px 8px; border-radius: 5px; overflow-wrap: anywhere; cursor: pointer; }
+:is(oddity-editor, #_) .oddity-suggestions [role=option]:hover { background: var(--oddity-hover); }
+:is(oddity-editor, #_) .oddity-suggestions [role=option][aria-selected=true] { background: var(--oddity-accent); color: var(--oddity-accent-fg); }
+:is(oddity-editor, #_) .oddity-suggestions small { display: block; color: var(--oddity-muted); font: 11px/1.3 var(--oddity-sans); }
+:is(oddity-editor, #_) .oddity-suggestions [aria-selected=true] small { color: inherit; }
+:is(oddity-editor, #_) input::-webkit-calendar-picker-indicator { display: none !important; }

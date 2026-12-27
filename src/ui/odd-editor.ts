@@ -11,6 +11,7 @@ import { ModelOpenState, modelPathKey } from "./model-open-state.ts";
 import { validateElementSpecXml } from "../model/templateValidation.ts";
 import { ADD, PASTE } from "./icons.ts";
 import { setXPathChecker, type XPathChecker } from "./hooks.ts";
+import { installSuggestions } from "./suggestions.ts";
 import { installTooltips } from "./tooltip.ts";
 import "./elementspec-panel.ts";
 import "./module-panel.ts";
@@ -79,6 +80,7 @@ export class OddEditor extends LitElement {
   private saveTimer?: number;
   private unsubClip?: () => void;
   private removeTooltips?: () => void;
+  private removeSuggestions?: () => void;
   private readonly modelOpenState = new ModelOpenState();
   private index?: TeiIndex;
   private indexError?: string;
@@ -126,6 +128,7 @@ export class OddEditor extends LitElement {
     this.addEventListener("odd-moved", this.onMoved);
     this.addEventListener("spec-ident-change", this.onIdentChange);
     this.unsubClip = onClipChange(() => this.requestUpdate());
+    this.removeSuggestions = installSuggestions(this);
     // Inside <oddity-odd-editor>, that element shows the tooltips for both.
     if (!this.closest("oddity-odd-editor")) this.removeTooltips = installTooltips(this);
   }
@@ -135,6 +138,7 @@ export class OddEditor extends LitElement {
     this.flush();
     this.unsubClip?.();
     this.removeTooltips?.();
+    this.removeSuggestions?.();
   }
 
   /** Show a (possibly different) ODD; keeps the selection when it is the same file. */
