@@ -67,10 +67,12 @@ test('addSpec copies an inherited spec with mode="change"', () => {
   assert.match(res.text, /\n {8}<elementSpec ident="hi" mode="change">\n {12}<model behaviour="inline"\/>\n {8}<\/elementSpec>\n {6}<\/schemaSpec>/);
 });
 
-test('addSpec scaffolds unknown idents and refuses duplicates', () => {
+test('addSpec scaffolds unknown idents with mode="change" and refuses duplicates', () => {
   const res = addSpec(ODD, 'foo');
   assert.ok('text' in res);
-  assert.equal(parseOdd(res.text).elementSpecs.at(-1)?.ident, 'foo');
+  const spec = parseOdd(res.text).elementSpecs.at(-1);
+  assert.equal(spec?.ident, 'foo');
+  assert.equal(spec?.mode, 'change');
   assert.deepEqual(addSpec(ODD, 'head'), { error: 'An elementSpec with ident "head" already exists.' });
 });
 
@@ -242,4 +244,28 @@ test('addSpec gives an elementSpec without processing rules its first model', ()
 
 test('addSpec still refuses an elementSpec that has processing rules', () => {
   assert.ok('error' in addSpec(ODD, 'p'));
+});
+
+test('rules added to a spec the schema view made keep its mode', () => {
+  // mode="add" marks an element the schema view introduced; the processing
+  // view must not reset it to "change" when it gives the spec rules
+  const odd = ODD.replace('</schemaSpec>', `<elementSpec ident="foo" mode="add">
+          <classes><memberOf key="att.global"/></classes>
+        </elementSpec>
+      </schemaSpec>`);
+  // via the Add element input
+  const added = addSpec(odd, 'foo');
+  assert.ok('text' in added);
+  assert.equal(parseOdd(added.text).elementSpecs.find(s => s.ident === 'foo')?.mode, 'add');
+  // via editing the spec directly
+  const model = parseOdd(odd);
+  const index = model.elementSpecs.findIndex(s => s.ident === 'foo');
+  const spec = model.elementSpecs[index];
+  spec.models.push({ type: 'model', behaviour: 'inline', params: [], renditions: [], models: [] });
+  const edited = updateSpec(odd, index, spec);
+  const out = parseOdd(edited).elementSpecs[index];
+  assert.equal(out.mode, 'add');
+  assert.equal(out.models.length, 1);
+  // and the schema side survives untouched
+  assert.match(edited, /<memberOf key="att.global"\/>/);
 });

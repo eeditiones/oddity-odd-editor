@@ -67,7 +67,7 @@
 :is(oddity-editor, #_) textarea { height: auto; padding: 6px 8px; font-family: var(--oddity-mono); resize: vertical; width: 100%; }
 :is(oddity-editor, #_) .spacer { flex: 1; }
 :is(oddity-editor, #_) .odd-side { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 6px; border-right: 1px solid var(--oddity-line-2); background: var(--oddity-bg); overflow: hidden; }
-:is(oddity-editor, #_) .odd-meta { display: flex; flex-direction: column; gap: 1px; padding: 0 6px 4px; min-width: 0; }
+:is(oddity-editor, #_) .odd-meta { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 0 6px 4px; min-width: 0; }
 :is(oddity-editor, #_) .odd-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(oddity-editor, #_) .odd-source { font: 11.5px var(--oddity-mono); color: var(--oddity-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(oddity-editor, #_) .odd-add { display: flex; gap: 2px; align-items: center; }
@@ -93,7 +93,6 @@
 /* the selected elementSpec */
 :is(oddity-editor, #_) .spec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; }
 :is(oddity-editor, #_) .spec-head .ident { font: 600 15px var(--oddity-mono) !important; width: 180px; }
-:is(oddity-editor, #_) .spec-head .mode { display: flex; align-items: center; gap: 6px; font: 600 10.5px var(--oddity-sans); letter-spacing: .07em; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .spec-actions { display: flex; align-items: center; gap: 8px; }
 :is(oddity-editor, #_) .spec-actions > button:not(.icon) { height: 28px; padding: 0 9px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); font-size: 12px; font-weight: 500; cursor: pointer; }
 :is(oddity-editor, #_) .spec-actions > button:not(.icon):hover { border-color: var(--oddity-accent); color: var(--oddity-accent); }

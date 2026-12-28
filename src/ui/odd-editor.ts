@@ -689,10 +689,12 @@ export class OddEditor extends LitElement {
   }
 
   private specList(model: OddModel): TemplateResult[] {
+    // the mode badge matters only for schema customization, not for processing models
+    const schema = this.view === "schema";
     return this.visibleSpecs(model).map(({ spec, index }) => html`
       <button class="spec-item ${index === this.selected && !this.selectedModule && !this.previewSpec ? "active" : ""}" @click=${() => this.select(index)}>
         <span class="ident">${spec.ident || "(no ident)"}</span>
-        ${spec.mode ? html`<span class="mode-badge ${spec.mode}">${spec.mode}</span>` : nothing}
+        ${schema && spec.mode ? html`<span class="mode-badge ${spec.mode}">${spec.mode}</span>` : nothing}
       </button>`);
   }
 }

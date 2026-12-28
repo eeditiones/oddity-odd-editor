@@ -1,5 +1,5 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
-import { type ElementSpec, type ModelNode, type ModelType, MODES } from "../model/oddTypes.ts";
+import { type ElementSpec, type ModelNode, type ModelType } from "../model/oddTypes.ts";
 import { ModelCard, emptyModel } from "./model-card.ts";
 import { ModelOpenState } from "./model-open-state.ts";
 import { onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd } from "./dnd.ts";
@@ -20,7 +20,7 @@ void ModelCard;
 const SPEC_RULE_TYPES: ModelType[] = ["model", "modelGrp", "modelSequence"];
 
 /**
- * The main panel: one selected elementSpec — its ident, mode, description, a
+ * The main panel: one selected elementSpec — its ident, description, a
  * toolbar, and the list of top-level model cards. Owns the spec's top-level
  * `models` array for add / move / remove / duplicate; persistence flows up via
  * `odd-change`.
@@ -151,20 +151,6 @@ export class ElementSpecPanel extends LitElement {
             this.changed();
           }}
         />
-        <label class="mode">
-          MODE:
-          <select
-            @change=${(e: Event) => {
-              spec.mode = (e.target as HTMLSelectElement).value || undefined;
-              this.changed();
-            }}
-          >
-            <option value="" ?selected=${!spec.mode}>(none)</option>
-            ${MODES.map(
-              (m) => html`<option value=${m} ?selected=${spec.mode === m}>${m}</option>`
-            )}
-          </select>
-        </label>
         <span class="spacer"></span>
         <div class="spec-actions">
           <button data-tip="Add model" data-tip-place="left top" @click=${() => addModel("model")}>+ model</button>
