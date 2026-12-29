@@ -93,8 +93,8 @@
 /* the selected elementSpec */
 :is(oddity-editor, #_) .spec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 10px; }
 :is(oddity-editor, #_) .spec-head .ident { font: 600 15px var(--oddity-mono) !important; width: 180px; }
-:is(oddity-editor, #_) .spec-actions { display: flex; align-items: center; gap: 8px; }
-:is(oddity-editor, #_) .spec-actions > button:not(.icon) { height: 28px; padding: 0 9px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); font-size: 12px; font-weight: 500; cursor: pointer; }
+:is(oddity-editor, #_) .spec-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+:is(oddity-editor, #_) .spec-actions > button:not(.icon) { white-space: nowrap; height: 28px; padding: 0 9px; border: 1px solid var(--oddity-btn-line); border-radius: 6px; background: var(--oddity-panel); font-size: 12px; font-weight: 500; cursor: pointer; }
 :is(oddity-editor, #_) .spec-actions > button:not(.icon):hover { border-color: var(--oddity-accent); color: var(--oddity-accent); }
 :is(oddity-editor, #_) button.icon { width: 26px; height: 26px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--oddity-muted); cursor: pointer; flex: none; }
 :is(oddity-editor, #_) button.icon:hover { background: var(--oddity-hover); color: var(--oddity-fg); }
@@ -125,12 +125,17 @@
 :is(oddity-editor, #_) .model-title .beh { font: 500 12px var(--oddity-mono); color: var(--oddity-str); }
 :is(oddity-editor, #_) .model-head .tag { font: 600 10px var(--oddity-sans); color: var(--oddity-accent-fg); background: var(--oddity-accent); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
 :is(oddity-editor, #_) .model-head .pred { font: 11.5px var(--oddity-mono); color: var(--oddity-str); background: var(--oddity-warn-bg); border-radius: 3px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-:is(oddity-editor, #_) .model-head .pred { flex: 0 1 auto; }
 /* the description takes only the room left over, and is cut off or gone when there is none */
 :is(oddity-editor, #_) .model-head .head-desc { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-style: italic; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .fires { display: flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--oddity-ok); white-space: nowrap; }
 :is(oddity-editor, #_) .fires::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--oddity-ok); }
-:is(oddity-editor, #_) .model-tools { display: flex; gap: 1px; }
+:is(oddity-editor, #_) .model-tools { flex: none; display: flex; gap: 1px; }
+/* in a narrow pane the title bar continues on a second line. The predicate asks for little room, so that a long one
+   does not cause this by itself, and then grows into what is free, before the empty space beside it does */
+:is(oddity-editor, #_) .model-head { flex-wrap: wrap; row-gap: 2px; }
+:is(oddity-editor, #_) .model-head > .pred { flex: 9999 1 60px; max-width: max-content; }
+:is(oddity-editor, #_) .model-head > .model-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(oddity-editor, #_) .model-head > .model-tools { margin-left: auto; }
 :is(oddity-editor, #_) .model.elsewhere > .model-head { opacity: .5; }
 :is(oddity-editor, #_) oddity-model-card.drop-before { box-shadow: 0 -2px 0 0 var(--oddity-accent); }
 :is(oddity-editor, #_) oddity-model-card.drop-after { box-shadow: 0 2px 0 0 var(--oddity-accent); }
@@ -142,6 +147,11 @@
 :is(oddity-editor, #_) .field > span { font: 600 10.5px var(--oddity-sans); line-height: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .field.grow { flex: 3; }
 :is(oddity-editor, #_) .field.scope { flex: 0 1 110px; }
+/* in a narrow pane, fields side by side move to a line of their own before they get too small to read;
+   the last ones leave room for the controls after them */
+:is(oddity-editor, #_) .model-body > .row > .field { min-width: min(110px, 100%); }
+:is(oddity-editor, #_) .rendition > .field.grow { min-width: min(180px, 100% - 36px); }
+:is(oddity-editor, #_) .param > .field.value { min-width: min(180px, 100% - 90px); }
 :is(oddity-editor, #_) .section { border-top: 1px dashed var(--oddity-line); padding-top: 10px; }
 :is(oddity-editor, #_) .section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font: 600 10.5px var(--oddity-sans); letter-spacing: .05em; text-transform: uppercase; color: var(--oddity-muted); }
 :is(oddity-editor, #_) .section-head strong { font-weight: inherit; }
