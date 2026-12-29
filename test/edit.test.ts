@@ -269,3 +269,48 @@ test('rules added to a spec the schema view made keep its mode', () => {
   // and the schema side survives untouched
   assert.match(edited, /<memberOf key="att.global"\/>/);
 });
+
+const SELF_CLOSING = `<TEI xmlns="http://www.tei-c.org/ns/1.0">
+    <teiHeader>
+        <fileDesc><titleStmt><title>barth</title></titleStmt></fileDesc>
+    </teiHeader>
+    <text>
+        <body>
+            <schemaSpec start="TEI teiCorpus" source="teipublisher.odd"/>
+        </body>
+    </text>
+</TEI>`;
+
+test('a self-closing schemaSpec is flagged, with the body end at the / of />', () => {
+  const model = parseOdd(SELF_CLOSING);
+  assert.equal(model.schemaSpecSelfClosing, true);
+  assert.equal(SELF_CLOSING[model.schemaSpecBodyEnd!], '/');
+  assert.equal(parseOdd(ODD).schemaSpecSelfClosing, undefined);
+});
+
+test('addSpec opens up a self-closing schemaSpec instead of inserting into the teiHeader', () => {
+  const res = addSpec(SELF_CLOSING, 'epigraph');
+  assert.ok('text' in res);
+  // the spec lands inside the schemaSpec, opened up with its closing tag
+  // aligned to the start tag; the teiHeader stays untouched
+  assert.match(res.text, /<schemaSpec start="TEI teiCorpus" source="teipublisher\.odd">\n {16}<elementSpec ident="epigraph" mode="change">\n {20}<model behaviour="inline"\/>\n {16}<\/elementSpec>\n {12}<\/schemaSpec>/);
+  assert.match(res.text, /<\/fileDesc>\n {4}<\/teiHeader>/);
+  assert.deepEqual(parseOdd(res.text).elementSpecs.map(s => s.ident), ['epigraph']);
+});
+
+test('addSpec copies the parent spec into a self-closing schemaSpec', () => {
+  const res = addSpec(SELF_CLOSING, 'p', PARENT);
+  assert.ok('text' in res);
+  const spec = parseOdd(res.text).elementSpecs[0];
+  assert.equal(spec.ident, 'p');
+  assert.equal(spec.mode, 'change');
+  assert.equal(spec.models[0].behaviour, 'paragraph');
+});
+
+test('addSpec on a self-closing schemaSpec with a space before /> trims it', () => {
+  const spaced = SELF_CLOSING.replace('source="teipublisher.odd"/>', 'source="teipublisher.odd" />');
+  const res = addSpec(spaced, 'epigraph');
+  assert.ok('text' in res);
+  assert.match(res.text, /source="teipublisher\.odd">\n/);
+  assert.doesNotMatch(res.text, /odd" >/);
+});

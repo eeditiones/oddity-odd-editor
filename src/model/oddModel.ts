@@ -83,7 +83,10 @@ export function parseOdd(text: string): OddModel {
   const sp = schemaSpec.position;
   // Start tag spans from the element start to the first '>' on the open tag.
   const startTagEnd = text.indexOf(">", sp.startOffset);
-  const closeStart = text.lastIndexOf("</", sp.endOffset);
+  // A self-closing <schemaSpec … /> has no closing tag of its own: lastIndexOf
+  // would find the previous element's, so detect it from the element's source.
+  const selfClosing = text.slice(sp.startOffset, sp.endOffset + 1).endsWith("/>");
+  const closeStart = selfClosing ? -1 : text.lastIndexOf("</", sp.endOffset);
 
   const elementSpecIndent =
     elementSpecs.length && elementSpecs[0].range
@@ -99,10 +102,27 @@ export function parseOdd(text: string): OddModel {
     classSpecs,
     modules: parseModuleRefs(schemaSpec),
     metaRange: { start: sp.startOffset, end: startTagEnd + 1 },
-    schemaSpecBodyEnd: closeStart >= 0 ? closeStart : sp.endOffset,
+    // For a self-closing tag the body ends at the `/` of `/>`, where the
+    // closing tag would start once the element is opened up.
+    schemaSpecBodyEnd: selfClosing ? sp.endOffset - 1 : closeStart >= 0 ? closeStart : sp.endOffset,
+    schemaSpecSelfClosing: selfClosing || undefined,
     elementSpecIndent,
     indentUnit,
   };
+}
+
+/**
+ * Rewrite a self-closing `<schemaSpec … />` as an open/close pair with an empty
+ * body, so elementSpecs and moduleRefs can be inserted into it. The closing tag
+ * aligns with the start tag's line. Expects the model from {@link parseOdd}
+ * for the same text.
+ */
+export function expandSchemaSpec(text: string, model: OddModel): string {
+  // schemaSpecBodyEnd points at the `/` of `/>` for a self-closing schemaSpec
+  const end = model.schemaSpecBodyEnd!;
+  const indent = lineIndent(text, model.metaRange!.start);
+  const head = text.slice(0, end).replace(/[ \t]+$/, "");
+  return `${head}>\n${indent}</schemaSpec>${text.slice(end + 2)}`;
 }
 
 export const MODEL_TYPES = new Set(["model", "modelGrp", "modelSequence"]);

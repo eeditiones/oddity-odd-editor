@@ -3,7 +3,7 @@
 // only the `<moduleRef>` concerned is rewritten.
 import { parse } from "@xml-tools/parser";
 import { buildAst } from "@xml-tools/ast";
-import { parseOdd } from "./oddModel.ts";
+import { parseOdd, expandSchemaSpec } from "./oddModel.ts";
 import type { ModuleRef } from "./oddTypes.ts";
 import { escapeXmlAttr } from "./xmlUtils.ts";
 
@@ -20,6 +20,10 @@ export type ModuleChoice = { include?: string[]; except?: string[] };
 export function setModuleRef(text: string, key: string, choice: ModuleChoice | null): string {
   const model = parseOdd(text);
   if (model.empty || model.xmlError || !model.metaRange) return text;
+  // A self-closing <schemaSpec … /> has no body to insert into: open it up first.
+  if (model.schemaSpecSelfClosing && choice) {
+    return setModuleRef(expandSchemaSpec(text, model), key, choice);
+  }
   const ref = model.modules.find((m) => m.key === key);
   if (!choice) return ref?.range ? removeLines(text, ref.range) : text;
   const include = choice.include?.length ? choice.include : undefined;

@@ -264,3 +264,21 @@ test('the namespace of an added element is edited in place', () => {
   spec.ns = undefined;
   assert.match(updateSpec(text, 0, spec), /<elementSpec ident="foo" mode="add">/);
 });
+
+const SELF_CLOSING = `<TEI xmlns="http://www.tei-c.org/ns/1.0">
+    <text>
+        <body>
+            <schemaSpec ident="x" source="teipublisher.odd"/>
+        </body>
+    </text>
+</TEI>`;
+
+test('setModuleRef opens up a self-closing schemaSpec to insert the moduleRef', () => {
+  const out = setModuleRef(SELF_CLOSING, 'tei', { include: ['p', 'head'] });
+  assert.match(out, /<schemaSpec ident="x" source="teipublisher\.odd">\n {16}<moduleRef key="tei" include="p head"\/>\n {12}<\/schemaSpec>/);
+  assert.deepEqual(parseOdd(out).modules.map(m => m.key), ['tei']);
+});
+
+test('setModuleRef with null leaves a self-closing schemaSpec untouched', () => {
+  assert.equal(setModuleRef(SELF_CLOSING, 'tei', null), SELF_CLOSING);
+});

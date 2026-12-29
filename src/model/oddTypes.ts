@@ -169,8 +169,14 @@ export interface OddModel {
   modules: ModuleRef[];
   /** Range of the `<schemaSpec>` start tag (for editing meta attributes). */
   metaRange?: { start: number; end: number };
-  /** Offset of `</schemaSpec>` (insertion point for new elementSpecs). */
+  /**
+   * Offset of `</schemaSpec>` (insertion point for new elementSpecs); for a
+   * self-closing `<schemaSpec … />` the offset of the `/` in `/>`, see
+   * {@link schemaSpecSelfClosing}.
+   */
   schemaSpecBodyEnd?: number;
+  /** True when `<schemaSpec>` is written as a self-closing tag with no body. */
+  schemaSpecSelfClosing?: boolean;
   /** Leading indent of an `<elementSpec>` line, e.g. "                ". */
   elementSpecIndent: string;
   /** One indentation step, e.g. "    " or "\t". */

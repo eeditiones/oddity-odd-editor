@@ -4,7 +4,7 @@
 // Adapted from ODDity's oddEditorProvider.ts and elementSpecInsert.ts.
 import { parse } from '@xml-tools/parser';
 import { buildAst } from '@xml-tools/ast';
-import { parseOdd } from './oddModel.ts';
+import { parseOdd, expandSchemaSpec } from './oddModel.ts';
 import { serializeElementSpec } from './oddSerialize.ts';
 import { spliceElementSpec } from './oddSplice.ts';
 import type { AttDef, ElementSpec, ModelNode, OddModel } from './oddTypes.ts';
@@ -209,6 +209,12 @@ function reindentRaw(raw: string, parentIndent: string, targetIndent: string): s
  * the block never lands inside the preceding elementSpec.
  */
 function insertBeforeSchemaSpecEnd(text: string, model: OddModel, block: string): string {
+  // A self-closing <schemaSpec … /> has no body to insert into: open it up
+  // first, then re-parse so all offsets are right again.
+  if (model.schemaSpecSelfClosing) {
+    const expanded = expandSchemaSpec(text, model);
+    return insertBeforeSchemaSpecEnd(expanded, parseOdd(expanded), block);
+  }
   const end = model.schemaSpecBodyEnd!;
   if (startsLine(text, end)) {
     const at = lineStartOffset(text, end);
