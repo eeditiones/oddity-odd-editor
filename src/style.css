@@ -69,10 +69,9 @@
 :is(oddity-editor, #_) .odd-side { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 6px; border-right: 1px solid var(--oddity-line-2); background: var(--oddity-bg); overflow: hidden; }
 :is(oddity-editor, #_) .odd-meta { position: relative; display: flex; align-items: center; gap: 6px; padding: 2px 6px 4px; min-width: 0; width: 100%; text-align: left; border-radius: 5px; cursor: pointer; }
 :is(oddity-editor, #_) button.odd-meta:hover { background: var(--oddity-hover); }
-:is(oddity-editor, #_) button.odd-meta.active { background: var(--oddity-accent); }
-:is(oddity-editor, #_) button.odd-meta.active .odd-title { color: var(--oddity-accent-fg); }
-:is(oddity-editor, #_) button.odd-meta.active .odd-source { color: rgb(255 255 255 / .75); }
-:is(oddity-editor, #_) button.odd-meta.active .odd-meta-edit { color: var(--oddity-accent-fg); }
+:is(oddity-editor, #_) button.odd-meta.active { background: var(--oddity-accent-soft); }
+:is(oddity-editor, #_) button.odd-meta.active .odd-title { color: var(--oddity-accent); }
+:is(oddity-editor, #_) button.odd-meta.active .odd-meta-edit { color: var(--oddity-accent); }
 :is(oddity-editor, #_) .odd-meta-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 :is(oddity-editor, #_) .odd-meta-edit { flex: none; color: var(--oddity-faint); }
 :is(oddity-editor, #_) button.odd-meta:hover .odd-meta-edit { color: var(--oddity-muted); }
@@ -100,7 +99,7 @@
 
 /* the ODD's own metadata (src/ui/meta-panel.ts) */
 :is(oddity-editor, #_) .meta-panel { max-width: 620px; display: flex; flex-direction: column; }
-:is(oddity-editor, #_) .meta-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 12px; }
+:is(oddity-editor, #_) .meta-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; }
 :is(oddity-editor, #_) .meta-title { font-weight: 600; font-size: 15px; }
 :is(oddity-editor, #_) .meta-ident { font: 12px var(--oddity-mono); color: var(--oddity-muted); }
 :is(oddity-editor, #_) .meta-panel .section { display: flex; flex-direction: column; gap: 10px; }

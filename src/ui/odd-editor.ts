@@ -273,6 +273,13 @@ export class OddEditor extends LitElement {
     this.requestUpdate();
   }
 
+  /** Close the metadata panel and return to the spec selected before it. */
+  private closeMeta() {
+    this.flush();
+    this.showMeta = false;
+    this.requestUpdate();
+  }
+
   private scheduleSave = () => {
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => this.save(), 300);
@@ -446,6 +453,7 @@ export class OddEditor extends LitElement {
             .targets=${this.metaTargets ?? ({} as MetaTargets)}
             .inheritedNs=${model.meta.ns === undefined ? this.inheritedNs?.ns : undefined}
             .parentName=${this.inheritedNs?.from}
+            .onClose=${() => this.closeMeta()}
           ></oddity-meta-panel>`
         : schema ? this.schemaMain(model) : html`
         <oddity-elementspec

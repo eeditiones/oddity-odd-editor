@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { OddMeta } from "../model/oddTypes.ts";
 import type { MetaField, MetaTargets } from "../model/metaEdit.ts";
+import { CLOSE } from "./icons.ts";
 
 const TEI_NS = "http://www.tei-c.org/ns/1.0";
 
@@ -21,11 +22,14 @@ export class MetaPanel extends LitElement {
     inheritedNs: { attribute: false },
     /** The base ODD the inherited namespace comes from. */
     parentName: { attribute: false },
+    /** Called when the close button is clicked. */
+    onClose: { attribute: false },
   };
   declare meta: OddMeta;
   declare targets: MetaTargets;
   declare inheritedNs?: string;
   declare parentName?: string;
+  declare onClose?: () => void;
 
   createRenderRoot() {
     return this;
@@ -84,9 +88,11 @@ export class MetaPanel extends LitElement {
             @change=${(e: Event) => {
               const on = (e.target as HTMLInputElement).checked;
               if (on) {
-                // nothing is written until a URI is typed; an empty field would
-                // mean "no namespace at all", which is not the intent of a click
+                // Checking the box saves at once: with no URI typed the empty
+                // value is written as ns="", which means no namespace at all
+                // (as for JATS); only unchecking removes the attribute.
                 this.meta.ns = ns && ns !== TEI_NS ? ns : "";
+                this.changed("ns");
                 this.requestUpdate();
                 this.querySelector<HTMLInputElement>(".ns-uri")?.focus();
               } else {
@@ -130,6 +136,11 @@ export class MetaPanel extends LitElement {
         <div class="meta-head">
           <span class="meta-title">ODD settings</span>
           ${this.meta.ident ? html`<span class="meta-ident">${this.meta.ident}</span>` : nothing}
+          <span class="spacer"></span>
+          ${this.onClose
+            ? html`<button class="icon" aria-label="Close settings" data-tip="Close and return to the selected element"
+                data-tip-place="left top" @click=${() => this.onClose?.()}>${CLOSE}</button>`
+            : nothing}
         </div>
         <div class="section">
           <div class="section-head">Identification</div>

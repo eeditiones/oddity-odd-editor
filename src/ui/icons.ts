@@ -15,3 +15,5 @@ export const SOURCE = icon(svg`<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 
 export const EDIT = icon(svg`<path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/>`);
 /** An arrow turning back: undo a customization. */
 export const RESTORE = icon(svg`<path d="M3 4.5v3.5h3.5"/><path d="M3.4 8A5 5 0 1 1 5 11.6"/>`);
+/** A cross: close a panel. */
+export const CLOSE = icon(svg`<path d="M4 4l8 8M12 4l-8 8"/>`);
