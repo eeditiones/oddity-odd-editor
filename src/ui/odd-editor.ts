@@ -6,14 +6,16 @@ import { addNewElement, addedNamespaces, addSchemaSpec, addSpec, deleteSpec, pas
 import { setModuleRef, chosen, type ModuleChoice } from "../model/schemaEdit.ts";
 import { classDeletions, elementsOf, loadTeiIndex, type TeiIndex } from "../schema/teiIndex.ts";
 import { normalizeXPathFields } from "../model/xpathUtils.ts";
+import { setMetaField, metaTargets, type MetaField, type MetaTargets } from "../model/metaEdit.ts";
 import { hasElementSpecClip, onClipChange, pasteElementSpec } from "./clipboard.ts";
 import { ModelOpenState, modelPathKey } from "./model-open-state.ts";
 import { validateElementSpecXml } from "../model/templateValidation.ts";
-import { ADD, PASTE } from "./icons.ts";
+import { ADD, EDIT, PASTE } from "./icons.ts";
 import { setXPathChecker, type XPathChecker } from "./hooks.ts";
 import { installSuggestions } from "./suggestions.ts";
 import { installTooltips } from "./tooltip.ts";
 import "./elementspec-panel.ts";
+import "./meta-panel.ts";
 import "./module-panel.ts";
 import "./schema-panel.ts";
 
@@ -89,6 +91,13 @@ export class OddEditor extends LitElement {
   /** An element shown in the schema view that has no elementSpec yet: one is made on its first edit. */
   private previewSpec?: ElementSpec;
   private parentModel?: { text: string; model: OddModel };
+  /** True while the main pane shows the ODD's own metadata instead of a spec. */
+  private showMeta = false;
+  /** Meta fields edited since the last save, written through setMetaField. */
+  private dirtyMeta = new Set<MetaField>();
+  private metaTargets?: MetaTargets;
+  /** The namespace the ODD inherits when it has none of its own, and from where. */
+  private inheritedNs?: { ns?: string; from?: string };
 
   constructor() {
     super();
@@ -127,6 +136,7 @@ export class OddEditor extends LitElement {
     this.addEventListener("odd-change", this.scheduleSave);
     this.addEventListener("odd-moved", this.onMoved);
     this.addEventListener("spec-ident-change", this.onIdentChange);
+    this.addEventListener("odd-meta-change", this.onMetaChange);
     this.unsubClip = onClipChange(() => this.requestUpdate());
     this.removeSuggestions = installSuggestions(this);
     // Inside <oddity-odd-editor>, that element shows the tooltips for both.
@@ -152,6 +162,8 @@ export class OddEditor extends LitElement {
       this.addError = "";
       this.selectedModule = undefined;
       this.previewSpec = undefined;
+      this.showMeta = false;
+      this.dirtyMeta.clear();
       this.modelOpenState.clear();
     }
     this.reload();
@@ -167,6 +179,9 @@ export class OddEditor extends LitElement {
     this.model.xmlError ??= wellFormednessError(text);
     const source = this.model.meta.source;
     this.parentText = source ? this.host.parent(source) : undefined;
+    this.metaTargets = this.model.xmlError ? undefined : metaTargets(text);
+    this.inheritedNs =
+      this.model.meta.ns === undefined && !this.model.xmlError ? this.inheritedNamespace(this.model) : undefined;
     const specs = this.model.elementSpecs;
     if (selectIdent) {
       const i = specs.findIndex((s) => s.ident === selectIdent);
@@ -196,6 +211,7 @@ export class OddEditor extends LitElement {
     if (index < 0) return false;
     this.filter = "";
     this.selected = index;
+    this.showMeta = false;
     const path = n ? nthModelPath(this.model!.elementSpecs[index].models, n) : undefined;
     // a nested model shows only inside its open groups
     path?.forEach((_, i) => this.modelOpenState.setOpen(index, path.slice(0, i + 1), true));
@@ -244,6 +260,19 @@ export class OddEditor extends LitElement {
     this.requestUpdate();
   };
 
+  /** A meta field was edited in the panel: write it with the next save. */
+  private onMetaChange = (e: Event) => {
+    this.dirtyMeta.add((e as CustomEvent<MetaField>).detail);
+    this.scheduleSave();
+  };
+
+  /** Show the ODD's own metadata in the main pane. */
+  private openMeta() {
+    this.flush();
+    this.showMeta = true;
+    this.requestUpdate();
+  }
+
   private scheduleSave = () => {
     if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => this.save(), 300);
@@ -251,6 +280,19 @@ export class OddEditor extends LitElement {
 
   private save() {
     this.saveTimer = undefined;
+    if (this.dirtyMeta.size && this.host && this.model && !this.model.xmlError) {
+      // the meta panel edits model.meta in place; write the fields it touched
+      const before = this.host.read();
+      let after = before;
+      for (const field of this.dirtyMeta) {
+        after = setMetaField(after, field, this.model.meta[field]);
+      }
+      this.dirtyMeta.clear();
+      if (after !== before) this.host.write(after);
+      // re-read in any case: the panel's drafts may not match the file
+      this.reload();
+      if (this.showMeta) return;
+    }
     if (this.previewSpec && this.view === "schema") {
       // the first edit of an element without elementSpec makes one
       const p = this.previewSpec;
@@ -350,10 +392,15 @@ export class OddEditor extends LitElement {
       : options.length ? "Pick an element without processing rules in this ODD, or type a new one" : "Element name";
     return html`
       <aside class="odd-side">
-        <div class="odd-meta">
-          <span class="odd-title">${model.meta.title || model.meta.ident || "ODD"}</span>
-          ${model.meta.source ? html`<span class="odd-source">source: ${model.meta.source}</span>` : nothing}
-        </div>
+        <button class="odd-meta ${this.showMeta ? "active" : ""}" @click=${() => this.openMeta()}
+          data-tip="The ODD's own metadata: title, description, base ODD, namespace, CSS file"
+          data-tip-place="right top">
+          <span class="odd-meta-text">
+            <span class="odd-title">${model.meta.title || model.meta.ident || "ODD"}</span>
+            ${model.meta.source ? html`<span class="odd-source">source: ${model.meta.source}</span>` : nothing}
+          </span>
+          <span class="odd-meta-edit">${EDIT}</span>
+        </button>
         ${tei ? html`<div class="oddity-switch" role="tablist" aria-label="View">
           <button role="tab" aria-selected=${!schema} @click=${() => this.setView("processing")}>Processing</button>
           <button role="tab" aria-selected=${schema} @click=${() => this.setView("schema")}>Schema</button>
@@ -392,7 +439,15 @@ export class OddEditor extends LitElement {
         />
         <div class="spec-list">${this.specList(model)}</div>
       </aside>
-      <div class="odd-main">${schema ? this.schemaMain(model) : html`
+      <div class="odd-main">${this.showMeta
+        ? html`
+          <oddity-meta-panel
+            .meta=${model.meta}
+            .targets=${this.metaTargets ?? ({} as MetaTargets)}
+            .inheritedNs=${model.meta.ns === undefined ? this.inheritedNs?.ns : undefined}
+            .parentName=${this.inheritedNs?.from}
+          ></oddity-meta-panel>`
+        : schema ? this.schemaMain(model) : html`
         <oddity-elementspec
           .spec=${model.elementSpecs[this.selected]}
           .specIndex=${this.selected}
@@ -422,7 +477,7 @@ export class OddEditor extends LitElement {
               const all = elementsOf(index, key);
               const n = ref ? (ref.include ? ref.include.length : all.length - (ref.except?.length ?? 0)) : 0;
               return html`
-                <button class="spec-item module-item ${ref ? "used" : ""} ${key === this.selectedModule ? "active" : ""}"
+                <button class="spec-item module-item ${ref ? "used" : ""} ${key === this.selectedModule && !this.showMeta ? "active" : ""}"
                   @click=${() => this.selectModule(key)}>
                   <span class="ident">${key}</span>
                   ${ref && all.length ? html`<span class="module-n">${n}/${all.length}</span>` : ref ? html`<span class="module-n">✓</span>` : nothing}
@@ -523,6 +578,22 @@ export class OddEditor extends LitElement {
       text = parent.meta.source ? this.host?.parent(parent.meta.source) : undefined;
     }
     return ns === undefined || ns === TEI_NS;
+  }
+
+  /**
+   * The namespace this ODD inherits when it has none of its own, and the base
+   * ODD it comes from: the first ns found up the source chain. Used for the
+   * note in the meta panel, not for deciding anything.
+   */
+  private inheritedNamespace(model: OddModel): { ns?: string; from?: string } {
+    let text = this.parentText, source = model.meta.source;
+    for (let depth = 0; text && depth < 5; depth++) {
+      const parent = this.parsed(text);
+      if (parent.meta.ns !== undefined) return { ns: parent.meta.ns, from: source };
+      source = parent.meta.source;
+      text = source ? this.host?.parent(source) : undefined;
+    }
+    return {};
   }
 
   /** Parsed parent ODDs, by text. */
@@ -637,12 +708,15 @@ export class OddEditor extends LitElement {
     this.selected = index;
     this.selectedModule = undefined;
     this.previewSpec = undefined;
+    this.showMeta = false;
+    this.requestUpdate();
   }
 
   private selectModule(key: string) {
     this.flush();
     this.selectedModule = key;
     this.previewSpec = undefined;
+    this.showMeta = false;
     this.requestUpdate();
   }
 
@@ -651,6 +725,7 @@ export class OddEditor extends LitElement {
     this.flush();
     const i = this.model?.elementSpecs.findIndex((s) => s.ident === ident) ?? -1;
     this.selectedModule = undefined;
+    this.showMeta = false;
     if (i >= 0) {
       this.previewSpec = undefined;
       this.selected = i;
@@ -692,7 +767,7 @@ export class OddEditor extends LitElement {
     // the mode badge matters only for schema customization, not for processing models
     const schema = this.view === "schema";
     return this.visibleSpecs(model).map(({ spec, index }) => html`
-      <button class="spec-item ${index === this.selected && !this.selectedModule && !this.previewSpec ? "active" : ""}" @click=${() => this.select(index)}>
+      <button class="spec-item ${index === this.selected && !this.selectedModule && !this.previewSpec && !this.showMeta ? "active" : ""}" @click=${() => this.select(index)}>
         <span class="ident">${spec.ident || "(no ident)"}</span>
         ${schema && spec.mode ? html`<span class="mode-badge ${spec.mode}">${spec.mode}</span>` : nothing}
       </button>`);

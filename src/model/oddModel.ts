@@ -8,6 +8,7 @@ import {
   decodeAttrBreaks,
   dedentText,
   trimText,
+  unescapeXmlAttr,
   forParser,
 } from "./xmlUtils.ts";
 import {
@@ -42,10 +43,12 @@ export function parseOdd(text: string): OddModel {
     }
   });
 
+  const elements = findMetaElements(ast);
   const meta = {
-    title: firstTitle(ast, undefined),
-    titleShort: firstTitle(ast, "short"),
-    cssFile: firstRenditionSource(ast),
+    title: elements.title ? directText(text, elements.title) : undefined,
+    titleShort: elements.titleShort ? directText(text, elements.titleShort) : undefined,
+    description: elements.description ? directText(text, elements.description) : undefined,
+    cssFile: elements.cssRendition ? attr(elements.cssRendition, "source") : undefined,
   } as OddModel["meta"];
 
   if (!schemaSpec || !schemaSpec.position) {
@@ -290,34 +293,76 @@ export function directDesc(text: string, el: XMLElement): string | undefined {
 }
 
 
-function firstTitle(ast: any, type: "short" | undefined): string | undefined {
-  let result: string | undefined;
-  visit(ast, (el) => {
-    if (result !== undefined || localName(el.name) !== "title") {
-      return;
-    }
-    const t = attr(el, "type");
-    if ((type === "short" && t === "short") || (!type && t !== "short")) {
-      const txt = el.textContents.map((c) => c.text).join("").trim();
-      if (txt) {
-        result = txt;
-      }
-    }
-  });
-  return result;
+/**
+ * The direct text of an element as the form shows it: read from the source
+ * rather than from the parser's text contents, which drop entity references
+ * (`A &amp; B` would read as `A  B`), with the entities decoded and the whole
+ * trimmed. Comments and processing instructions between the text are left out.
+ * Child elements are not part of the text; the form keeps them verbatim.
+ */
+function directText(text: string, el: XMLElement): string | undefined {
+  if (!el.syntax.openBody) return undefined;
+  const start = el.syntax.openBody.endOffset + 1;
+  const end = el.syntax.closeBody?.startOffset ?? el.position.endOffset + 1;
+  let raw = "";
+  let cursor = start;
+  for (const child of el.subElements) {
+    raw += text.slice(cursor, child.position.startOffset);
+    cursor = child.position.endOffset + 1;
+  }
+  raw += text.slice(cursor, end);
+  const txt = unescapeXmlAttr(raw.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?[\s\S]*?\?>/g, "")).trim();
+  return txt || undefined;
 }
 
-function firstRenditionSource(ast: any): string | undefined {
-  let result: string | undefined;
+/** The header elements the metadata form reads and writes. */
+export interface MetaElements {
+  fileDesc?: XMLElement;
+  titleStmt?: XMLElement;
+  /** The first `<title>` that is not the short one. */
+  title?: XMLElement;
+  titleShort?: XMLElement;
+  /** The `<desc>` inside the main title, where the old editor's description lived. */
+  description?: XMLElement;
+  tagsDecl?: XMLElement;
+  /** The `<rendition>` carrying the external CSS file. */
+  cssRendition?: XMLElement;
+}
+
+/**
+ * The elements of the teiHeader the metadata is kept in: the first `fileDesc`,
+ * `titleStmt` and `tagsDecl` in document order, and within them the title, the
+ * short title, the description and the CSS rendition. Scoped to the header
+ * rather than the whole document, so a `<title>` or `<rendition>` inside a
+ * template in the body is never mistaken for the ODD's own metadata — the form
+ * would otherwise edit template content. Shared by {@link parseOdd} and the
+ * edits in metaEdit.ts, so the form always shows what it writes.
+ */
+export function findMetaElements(ast: any): MetaElements {
+  const found: MetaElements = {};
   visit(ast, (el) => {
-    if (result === undefined && localName(el.name) === "rendition") {
-      const src = attr(el, "source");
-      if (src) {
-        result = src;
-      }
-    }
+    const name = localName(el.name);
+    if (!found.fileDesc && name === "fileDesc") found.fileDesc = el;
+    else if (!found.titleStmt && name === "titleStmt") found.titleStmt = el;
+    else if (!found.tagsDecl && name === "tagsDecl") found.tagsDecl = el;
   });
-  return result;
+  const ts = found.titleStmt;
+  if (ts) {
+    for (const child of ts.subElements) {
+      if (localName(child.name) !== "title") continue;
+      if (attr(child, "type") === "short") found.titleShort ??= child;
+      else found.title ??= child;
+    }
+    const desc = found.title?.subElements.find((c) => localName(c.name) === "desc");
+    if (desc) found.description = desc;
+  }
+  const td = found.tagsDecl;
+  if (td) {
+    found.cssRendition = td.subElements.find(
+      (c) => localName(c.name) === "rendition" && attr(c, "source"),
+    );
+  }
+  return found;
 }
 
 /** Leading whitespace of the line containing the given offset. */

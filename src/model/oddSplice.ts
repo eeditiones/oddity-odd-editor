@@ -84,14 +84,14 @@ export function spliceElementSpec(
 /** Children the ODD content model puts after the rules, so rules go in front. */
 const AFTER_MODELS = new Set(["exemplum", "remarks", "listRef"]);
 
-interface Edit {
+export interface Edit {
   start: number;
   /** Exclusive. Equal to `start` for a pure insertion. */
   end: number;
   text: string;
 }
 
-function applyEdits(raw: string, edits: Edit[]): string {
+export function applyEdits(raw: string, edits: Edit[]): string {
   const ordered = [...edits].sort((a, b) => a.start - b.start);
   let out = "";
   let cursor = 0;
@@ -109,8 +109,12 @@ function applyEdits(raw: string, edits: Edit[]): string {
  * Set, replace, or (when the value is empty) drop an attribute of the start
  * tag. A `required` attribute is written even when empty, so clearing the ident
  * field leaves `ident=""` behind rather than a spec with no ident at all.
+ *
+ * Exported for the metadata edits in metaEdit.ts, which work on the whole
+ * document rather than an elementSpec slice: pass the document text as `raw`
+ * and an element parsed from it as `root`, and the offsets line up.
  */
-function attributeEdit(
+export function attributeEdit(
   raw: string,
   root: XMLElement,
   name: string,
@@ -515,8 +519,10 @@ function modelInsertOffset(
  * those lines are absorbed; anything else leaves the range as it was. The
  * result never escapes `[bodyStart, bodyEnd)`, which keeps the enclosing tags
  * safe when an element shares their line.
+ *
+ * Exported for the metadata edits in metaEdit.ts.
  */
-function lineSpan(
+export function lineSpan(
   raw: string,
   position: { startOffset: number; endOffset: number },
   bodyStart: number,
